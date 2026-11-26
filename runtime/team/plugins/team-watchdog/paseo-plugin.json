@@ -1,0 +1,8 @@
+{
+  "id": "team-watchdog",
+  "name": "东厂 · 停滞监督",
+  "description": "观察团队长时间全员空闲，向丞相发送有界、去重的内部停滞信号。",
+  "requirements": {
+    "paseo": ">=0.11.2 <0.12.0"
+  }
+}

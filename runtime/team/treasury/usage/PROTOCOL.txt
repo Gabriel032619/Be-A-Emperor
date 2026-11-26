@@ -1,0 +1,11 @@
+团队上下文维护协议
+1. 吏部按 role + agentId + sessionId + 采样时间对齐用量，不按表格位置猜岗位。读取 configuration/context.mjs --role 岗位 的当前目标、预警、压缩线、接单上限；以真实绝对用量为准。
+2. 在正常工单边界决定继续、缩小读取、原session压缩或换代。维护待办保存在 runs/当前runID/context-maintenance.json，含负责人、目标身份、证据、状态、边界和下一步。
+3. 生成短续接卡（根目录保留供史官归档），包括身份、父级、用户约束、预算、已完成/剩余任务、写入归属、在途/unknown/权限、当前额度及必要来源。固定原文sha256。原session压缩可保留其他员工运行，不转移职责。
+4. services/cli.mjs resolve --run 当前runID --role historian 查本run史官，带run标记发只读核验。只接受匹配目标agentId/sessionId/卡hash的独立JSON报告；needs_evidence先补证据，不伪造报告。
+5. 原生父级用 node __PASEO_HOME__/teams/team/treasury/usage/compact.mjs run /绝对/request.json 执行。请求字段：id、runId、role、agentId、sessionId、reason、capsuleFile、capsuleSha256、historianReportFile、boundaryConfirmed=true、noActiveTools=true、ownershipTransfer=false、backgroundOperations（每项owner/state/evidence）、unknownOperations=[]。目标须idle且无待批、在途工具；检查原生支持compact。
+6. 无父级丞相使用 defer-root 提交自身请求后结束回合，执行器等idle再复核。读取该ID的deferred/receipt；blocked_without_send需修正原因并用新ID续接，不能当作仍在等待。
+7. 提交、原生完成、下一次真实输入回落分别留证。不能将写摘要、缓存命中、usage重置为0当压缩成功。Kimi后台compact须等完成。没有原生能力就报告限制，按授权考虑安全换session。
+8. 换session需要原父级、已校验卡、旧员工释放并归档、无在途/unknown/待批，新员工只读恢复READY及证据，再由rotate登记归属；模型与harness不变。丞相和直属岗位不得由吏部越权换代。
+9. 史官自身保持短查询上下文，完整史料在磁盘，靠定向检索恢复；其维护由父级核对，不自签独立意见。无续接任务时保存短索引并休眠，不为省token空转新员工。
+10. 所有维护服从当前用户授权、预算与暂停边界，不由告警扩大科研或实验范围。

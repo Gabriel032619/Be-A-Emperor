@@ -1,0 +1,1 @@
+两位御史在本 run 独立核查→交换质询→最终回报。丞相写 brief JSON（idea、materials、questions、constraints），运行 __PASEO_HOME__/bin/paseo-team debate --run 当前runID --id 唯一题号 --brief JSON绝对路径。debate-status 查看状态。unknown 先核实投递，禁止盲重发。完整资料按路径引用；不读凭据。

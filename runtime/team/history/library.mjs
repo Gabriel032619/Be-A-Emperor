@@ -1,0 +1,49 @@
+// Rebuildable local retrieval index. Original evidence is only read, never rewritten.
+import fs from 'node:fs';import path from 'node:path';import {DatabaseSync} from 'node:sqlite';
+import {hash,canonical} from './archive.mjs';
+export const SEARCH_KINDS=['timeline','board','goal','file_version','protocol_version','role_version','model_report'];
+export const LIMITS=Object.freeze({chunkChars:1800,overlapChars:180,searchResults:4,maxResults:5,excerptChars:650,readChars:1800,maxReadChars:3000,turnEvidenceChars:8000});
+const segmenter=new Intl.Segmenter('zh',{granularity:'word'}),stop=new Set(['的','了','在','是','和','与','请','相关','一下','需要','以及']);
+export function terms(text){return [...new Set([...segmenter.segment(text.toLowerCase())].filter(s=>s.isWordLike&&!stop.has(s.segment)).map(s=>s.segment))];}
+const tokens=text=>[...segmenter.segment(text.toLowerCase())].filter(s=>s.isWordLike&&!stop.has(s.segment)).map(s=>s.segment).join(' ');
+export function chunks(text){const out=[];for(let start=0;start<text.length;){let end=Math.min(text.length,start+LIMITS.chunkChars);if(end<text.length&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;out.push({start,end,text:text.slice(start,end)});if(end===text.length)break;start=end-LIMITS.overlapChars;if(/[\uDC00-\uDFFF]/.test(text[start]))start++;}return out;}
+const eligible=r=>SEARCH_KINDS.includes(r.kind)&&!['reasoning','assistant_thinking'].includes(r.data?.item?.type);
+function taskIds(data){const ids=new Set();const walk=(v,depth=0)=>{if(depth>12||!v||typeof v!=='object')return;for(const [k,x]of Object.entries(v)){if(['task_id','taskId'].includes(k)&&typeof x==='string')ids.add(x);if(k==='tasks'&&x&&typeof x==='object')Object.keys(x).forEach(id=>ids.add(id));walk(x,depth+1);}};walk(data);const text=typeof data.content==='string'?data.content:'';for(const m of text.matchAll(/(?:task_id|taskId)["']?\s*[:=]\s*["']([^"'\n]{1,160})/g))ids.add(m[1]);return JSON.stringify([...ids]);}
+function sourceKey(r){if(['file_version','role_version','protocol_version','goal'].includes(r.kind))return r.kind+':'+(r.data.path??'root');if(r.kind==='board')return 'board';return r.kind+':'+r.id;}
+export function indexPath(store){return path.join(store.root,'library.sqlite');}
+function writer(store){const file=indexPath(store),db=new DatabaseSync(file);fs.chmodSync(file,0o600);db.exec(`PRAGMA busy_timeout=5000;PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sources(record_id INTEGER PRIMARY KEY,kind TEXT NOT NULL,agent_id TEXT,at TEXT,sha256 TEXT NOT NULL,source_key TEXT NOT NULL,task_ids TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS source_versions ON sources(source_key,record_id);
+CREATE TABLE IF NOT EXISTS chunks(id INTEGER PRIMARY KEY,record_id INTEGER NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,body TEXT NOT NULL,UNIQUE(record_id,start));
+CREATE INDEX IF NOT EXISTS chunks_source ON chunks(record_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(words,tokenize='unicode61');`);return db;}
+export function syncLibrary(store){const db=writer(store);try{const previous=JSON.parse(db.prepare("SELECT value FROM meta WHERE key='head'").get()?.value??'null');const last=store.db.prepare('SELECT id,chain_hash FROM records ORDER BY id DESC LIMIT 1').get();if(!last)return {indexedThrough:0,chunks:0};
+ if(previous){const old=store.db.prepare('SELECT chain_hash FROM records WHERE id=?').get(previous.id);if(!old||old.chain_hash!==previous.chainHash)throw Error('archive prefix changed; rebuild retrieval index');if(previous.id===last.id)return {indexedThrough:last.id,added:0};}
+ const rows=store.db.prepare(`SELECT id,kind,agent,source_at,observed_at,data,digest FROM records WHERE id>? AND id<=? AND kind IN (${SEARCH_KINDS.map(()=>'?').join(',')}) ORDER BY id`).all(previous?.id??0,last.id,...SEARCH_KINDS);
+ db.exec('BEGIN IMMEDIATE');let added=0;
+ try{const ins=db.prepare('INSERT INTO sources VALUES(?,?,?,?,?,?,?)'),chunk=db.prepare('INSERT INTO chunks(record_id,start,end,body) VALUES(?,?,?,?)'),fts=db.prepare('INSERT INTO chunks_fts(rowid,words) VALUES(?,?)');
+ for(const raw of rows){const r={...raw,data:JSON.parse(raw.data)};if(!eligible(r))continue;if(hash(raw.data)!==raw.digest)throw Error('source digest mismatch: '+r.id);ins.run(r.id,r.kind,r.agent,r.source_at??r.observed_at,r.digest,sourceKey(r),taskIds(r.data));
+ for(const part of chunks(raw.data)){const id=chunk.run(r.id,part.start,part.end,part.text).lastInsertRowid;fts.run(id,tokens(part.text));added++;}}
+ db.prepare("INSERT INTO meta VALUES('head',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify({schemaVersion:1,id:last.id,chainHash:last.chain_hash,updatedAt:new Date().toISOString()}));db.exec('COMMIT');return {indexedThrough:last.id,added};
+ }catch(e){db.exec('ROLLBACK');throw e;}
+ }finally{db.close();}}
+export function libraryStatus(store){if(!fs.existsSync(indexPath(store)))return {available:false,reason:'index_not_built'};const db=new DatabaseSync(indexPath(store),{readOnly:true});try{const h=JSON.parse(db.prepare("SELECT value FROM meta WHERE key='head'").get()?.value??'null');if(!h)return {available:false,reason:'index_not_ready'};const original=store.db.prepare('SELECT chain_hash FROM records WHERE id=?').get(h.id);const pending=store.db.prepare(`SELECT count(*) n FROM records WHERE id>? AND kind IN (${SEARCH_KINDS.map(()=>'?').join(',')}) AND coalesce(json_extract(data,'$.item.type'),'') NOT IN ('reasoning','assistant_thinking')`).get(h.id,...SEARCH_KINDS).n;return {available:original?.chain_hash===h.chainHash,indexedThrough:h.id,updatedAt:h.updatedAt,pendingEvidenceRecords:pending,current:original?.chain_hash===h.chainHash&&pending===0,documents:db.prepare('SELECT count(*) n FROM sources').get().n,chunks:db.prepare('SELECT count(*) n FROM chunks').get().n,engine:'local-fts5-bm25',embeddingCalls:0};}finally{db.close();}}
+export function searchLibrary(store,args={}){const q=String(args.query??'').trim().slice(0,200),limit=Math.max(1,Math.min(LIMITS.maxResults,Math.floor(Number(args.limit)||LIMITS.searchResults))),offset=Math.max(0,Math.min(1000,Math.floor(Number(args.offset)||0)));if(!q)return {error:'请输入关键词、任务 ID 或具体问题',results:[]};const status=libraryStatus(store);if(!status.available)return {error:'检索索引尚未就绪；可按 checkpoint 的 recordId 直接读原始档案',library:status,results:[]};
+ const db=new DatabaseSync(indexPath(store),{readOnly:true});try{const where=[],params=[];const add=(sql,...values)=>{where.push(sql);params.push(...values);};
+ if(args.agent_id)add('s.agent_id=?',String(args.agent_id));
+ if(args.kind){if(!SEARCH_KINDS.includes(args.kind))throw Error('invalid evidence kind');add('s.kind=?',args.kind);}
+ for(const [key,op]of [['since','>='],['until','<=']])if(args[key]){const date=new Date(args[key]);if(!Number.isFinite(date.getTime()))throw Error('invalid time filter');add('s.at'+op+'?',date.toISOString());}
+ if(args.task_id)add('(EXISTS(SELECT 1 FROM json_each(s.task_ids) WHERE value=?) OR instr(lower(c.body),lower(?))>0 OR instr(lower(s.source_key),lower(?))>0)',String(args.task_id),String(args.task_id),String(args.task_id));
+ if(args.include_history!==true&&args.include_history!=='true')add('NOT EXISTS(SELECT 1 FROM sources newer WHERE newer.source_key=s.source_key AND newer.record_id>s.record_id)');
+ const conditions=where.length?' AND '+where.join(' AND '):'',select='SELECT c.*,s.kind,s.agent_id,s.at,s.sha256,s.source_key,s.task_ids',base=' FROM chunks c JOIN sources s ON s.record_id=c.record_id';
+ const exact=db.prepare(select+base+' WHERE instr(lower(c.body),lower(?))>0'+conditions+' ORDER BY s.record_id DESC,c.start LIMIT 160').all(q,...params);
+ const ts=terms(q).slice(0,16),match=ts.map(t=>'"'+t.replaceAll('"','""')+'"').join(' OR ');
+ const ranked=match?db.prepare(select+',bm25(chunks_fts) rank FROM chunks_fts JOIN chunks c ON c.id=chunks_fts.rowid JOIN sources s ON s.record_id=c.record_id WHERE chunks_fts MATCH ?'+conditions+' ORDER BY rank,s.record_id DESC LIMIT 160').all(match,...params):[];
+ const unique=[],seenChunks=new Set(),perSource=new Map(),candidateIds=new Set();
+ const taskPattern=args.task_id?new RegExp('(?<![\\p{L}\\p{N}_-])'+String(args.task_id).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','u'):null;
+ for(const c of [...exact,...ranked]){if(candidateIds.has(c.id))continue;candidateIds.add(c.id);if(taskPattern){const ids=JSON.parse(c.task_ids);if(!ids.includes(String(args.task_id))&&(ids.length||!taskPattern.test(c.source_key+' '+c.body)))continue;}let at=c.body.toLowerCase().indexOf(q.toLowerCase());if(at<0)at=Math.max(0,...ts.map(t=>c.body.toLowerCase().indexOf(t)).filter(x=>x>=0).slice(0,1));const localStart=Math.max(0,at-160),excerpt=c.body.slice(localStart,localStart+LIMITS.excerptChars),key=hash(excerpt);if(seenChunks.has(key)||(perSource.get(c.record_id)??0)>=2)continue;
+ const source=store.db.prepare('SELECT digest,data FROM records WHERE id=?').get(c.record_id);if(!source||source.digest!==c.sha256||hash(source.data)!==c.sha256||source.data.slice(c.start,c.end)!==c.body)throw Error('retrieval evidence integrity mismatch');
+ seenChunks.add(key);perSource.set(c.record_id,(perSource.get(c.record_id)??0)+1);unique.push({recordId:c.record_id,kind:c.kind,agentId:c.agent_id,sourceAt:c.at,sha256:c.sha256,offset:c.start+localStart,excerpt,nextOffset:c.start+localStart+excerpt.length<source.data.length?c.start+localStart+excerpt.length:null,totalChars:source.data.length,sourceKey:c.source_key});}
+ return {query:q,results:unique.slice(offset,offset+limit),nextOffset:unique.length>offset+limit?offset+limit:null,candidateWindowLimited:exact.length===160||ranked.length===160,library:status,ordering:'exact phrase, then BM25; current file versions by default',notice:'索引用于定位，结论须引用原始记录；检索不到不代表不存在。'};
+ }finally{db.close();}}

@@ -1,0 +1,8 @@
+{
+  "id": "team-review",
+  "name": "御史 · 双人核查",
+  "description": "两位丞相直属御史独立核查、交换质询并回报双方结论。",
+  "requirements": {
+    "paseo": ">=0.11.2 <0.12.0"
+  }
+}

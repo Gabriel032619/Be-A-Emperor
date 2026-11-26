@@ -1,0 +1,8 @@
+{
+  "id": "team-treasury",
+  "name": "户部 · 额度监督",
+  "description": "户部监督共享余额、token 和上下文效率；用量报告交吏部决定，低余额通知丞相。",
+  "requirements": {
+    "paseo": ">=0.11.2 <0.12.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "team-direct-entry",
+  "name": "团队按次入口",
+  "description": "普通提问默认单人；/team 为本次提问启用团队，/solo 明确仅丞相处理。",
+  "requirements": {
+    "paseo": ">=0.11.2 <0.12.0"
+  }
+}

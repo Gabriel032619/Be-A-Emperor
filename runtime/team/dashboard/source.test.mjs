@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {TeamSource} from './source.mjs';
+test('approval tracking uses completed assistant history and distinguishes human replies from team callbacks',async()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'dashboard-approval-')),s=new TeamSource(root);try{
+ s.ingest('l',{type:'assistant_message',messageId:'a',text:'请你批准正式实验。'},'2026-11-26T00:20:00Z',{historical:true});assert.equal(s.notes.get('l').finalReady,true);
+ s.ingest('l',{type:'user_message',text:'[团队自动入口] GLM 的任务有更新'},'2026-11-26T00:21:00Z');assert.equal(s.notes.get('l').lastHumanInputAt,undefined);
+ s.ingest('l',{type:'user_message',text:'[东厂·停滞信号] 系统提醒'},'2026-11-26T00:21:01Z');assert.equal(s.notes.get('l').lastHumanInputAt,undefined);
+ s.ingest('l',{type:'user_message',text:'批准实验范围'},'2026-11-26T00:22:00Z');assert.equal(s.notes.get('l').lastHumanInputAt,'2026-11-26T00:22:00Z');
+ s.ingest('l',{type:'assistant_message',messageId:'b',text:'已经'},'2026-11-26T00:23:00Z');assert.equal(s.notes.get('l').finalReady,false);
+ s.ingest('l',{type:'assistant_message',messageId:'b',text:'已经收到批准，继续执行。'},'2026-11-26T00:23:00Z',{historical:true});assert.equal(s.notes.get('l').finalMessage,'已经收到批准，继续执行。');
+ }finally{await s.close();fs.rmSync(root,{recursive:true});}});
+test('dashboard omits reasoning and raw tool payloads while retaining safe summaries',async()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'dashboard-source-')),s=new TeamSource(root);try{s.ingest('a',{type:'reasoning',text:'private reasoning'},'2026-11-25T00:00:00Z');assert.equal(s.notes.size,0);assert.equal(s.events.size,0);s.ingest('a',{type:'tool_call',callId:'tool',name:'Read',status:'completed',detail:{type:'unknown',input:{authorization:'SECRET'},output:{data:'not public'}}},'2026-11-25T00:00:00Z',{historical:true});const out=JSON.stringify([...s.events.values()])+JSON.stringify([...s.notes.values()]);assert.ok(!out.includes('SECRET'));assert.ok(!out.includes('not public'));assert.ok(out.includes('Read'));}finally{await s.close();fs.rmSync(root,{recursive:true});}});

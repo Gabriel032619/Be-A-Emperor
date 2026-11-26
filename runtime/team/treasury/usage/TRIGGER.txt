@@ -1,0 +1,1 @@
+本次正常任务回报也是维护边界：读取当前run的短context-maintenance.json与岗位额度。目标已idle且无待批/在途工具时接续本run史官校验和原生压缩；自身维护由原父级处理，丞相使用defer-root后结束回合。已有receipt先读结果，unknown不盲重发。仅处理已授权维护，不追加科研、实验或用户预算。

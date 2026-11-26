@@ -1,0 +1,1 @@
+使用 node __PASEO_HOME__/teams/team/history/cli.mjs restore --run 当前runID。显式指定run，核对checkpoint、verify、来源、在途和归属。read --run 当前runID --record_id 记录ID；search --run 当前runID --query 关键词。只读恢复不授予执行权限。

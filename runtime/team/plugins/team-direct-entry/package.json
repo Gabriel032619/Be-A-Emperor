@@ -1,0 +1,16 @@
+{
+  "name": "paseo-team-direct-entry",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test server/tests/*.test.ts && python3 -m unittest discover -s server/tests -p 'test_*.py'"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.11.2",
+    "@getpaseo/client": "0.11.2",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import {scoped,redact,projectItem,projectAgent,findings} from './core.mjs';
+test('scope excludes sentinel and unrelated project/run',()=>{const b={leadId:'lead',runId:'run',workspaceId:'w',cwd:'/p'};assert.equal(scoped({id:'lead',workspaceId:'w',cwd:'/p'},b),true);assert.equal(scoped({id:'x',workspaceId:'w',cwd:'/p',labels:{'team.role':'sentinel','team.run':'run'}},b),false);assert.equal(scoped({id:'x',workspaceId:'w',cwd:'/other',labels:{'team.run':'run'}},b),false);assert.equal(scoped({id:'other',workspaceId:'w',cwd:'/p'},b),false);});
+test('tool arguments and outputs never enter snapshot',()=>{const p=projectItem({type:'tool_call',name:'shell',input:{apiKey:'secret'},output:'private'});assert.deepEqual(Object.keys(p),['type','name','status','at']);});
+test('redacts keys and authorization',()=>{assert(!redact('api_key=1234567890 Bearer ABCDEF sk-abcdefghijklmnop').includes('1234567890'));assert(!redact('Bearer ABCDEF').includes('ABCDEF'));});
+test('pending approval is not a dead worker; idle not marked done',()=>{const a=projectAgent({id:'a',status:'idle',pendingPermissions:[{id:'p',name:'approval'}]});assert.equal(findings([a],{}).length,1);assert.equal(findings([a],{})[0].kind,'waiting_permission');assert.equal(a.status,'idle');});
+test('collector has no sending or agent mutation calls',()=>{const src=fs.readFileSync(new URL('./collector.mjs',import.meta.url),'utf8');assert(!/\.send\(|\.run\(|\.archive\(|\.respondToPermission\(|\.agents\.create\(/.test(src));});
+
+test('stale verified_done is not whole-project completion',()=>{const a=projectAgent({id:'a',status:'running'});assert(findings([a],{status:'verified_done',tasks:{t:{status:'needs_decision'}}}).some(x=>x.kind==='board_runtime_mismatch'));});

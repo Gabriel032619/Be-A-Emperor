@@ -1,0 +1,4 @@
+import {connectToDaemon} from '__CLI_ROOT__/dist/utils/client.js';import {createPaseoApi} from '__CLI_ROOT__/node_modules/@getpaseo/client/dist/index.js';
+const ids=process.argv.slice(2);if(ids.length!==2||ids.some(id=>!/^[a-f0-9-]{36}$/.test(id)))throw Error('Require old/new agent IDs');
+const c=await connectToDaemon({target:{kind:'instance',home:'__PASEO_HOME__'}}),api=createPaseoApi(c);
+try{const {entries}=await api.agents.list({filter:{includeArchived:true}});console.log(JSON.stringify(ids.map(id=>{const a=entries.find(e=>e.agent.id===id)?.agent;if(!a)throw Error('Agent not found');return {Id:a.id,Provider:a.provider,Model:a.model,Status:a.status,ArchivedAt:a.archivedAt??null,Cwd:a.cwd,WorkspaceId:a.workspaceId,ParentAgentId:a.labels?.['paseo.parent-agent-id'],Labels:a.labels,PendingPermissions:(a.pendingPermissions??[]).map(p=>({id:p.id}))};})));}finally{await api.dispose();await c.close();}

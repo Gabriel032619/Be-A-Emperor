@@ -1,0 +1,8 @@
+{
+  "claude": "YOUR_CLAUDE_MODEL_ID",
+  "codex": "YOUR_CODEX_ACCOUNT_MODEL_ID",
+  "kimi": "YOUR_KIMI_MODEL_ID",
+  "zcode": "YOUR_GLM_MODEL_ID",
+  "deepseek": "YOUR_DEEPSEEK_MODEL_ID",
+  "antigravity": "YOUR_GEMINI_MODEL_ID"
+}

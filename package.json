@@ -1,0 +1,24 @@
+{
+  "name": "be-a-emperor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A scoped multi-harness Paseo team with role prompts, handoffs and a local dashboard",
+  "scripts": {
+    "test": "python3 scripts/check.py",
+    "test:installer": "python3 -m unittest discover -s tests",
+    "check:privacy": "python3 scripts/privacy_check.py",
+    "typecheck": "python3 scripts/typecheck.py"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.11.2",
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "~5.9.3",
+    "tsx": "^4.20.0",
+    "zod": "^4.4.3"
+  }
+}

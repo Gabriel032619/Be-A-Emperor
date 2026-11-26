@@ -1,0 +1,8 @@
+{
+  "id": "team-dashboard",
+  "name": "团队 · 实时运行图谱",
+  "description": "本地团队看板：实时拓扑、部门进度、额度与每位员工的模型和连接配置。",
+  "requirements": {
+    "paseo": ">=0.11.2 <0.12.0"
+  }
+}
