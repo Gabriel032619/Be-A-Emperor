@@ -22,3 +22,5 @@ config.secrets.json
 **/*.lock
 !package-lock.json
 !**/package-lock.json
+
+**/configuration/key-router/

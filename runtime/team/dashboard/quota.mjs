@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import path from 'node:path';
+import {sharedConnection,activeConnection} from '../configuration/failover.mjs';
 
 export const REFRESH_MS = 120000;
 export const MANAGER_URL = 'https://gateway.example.invalid/quota_manager/';
@@ -31,11 +33,12 @@ export function normalizeQuota(body) {
 }
 
 export function createQuotaReader({configPath,managerUrl=MANAGER_URL,fetchImpl=fetch,
-  now=Date.now,refreshMs=REFRESH_MS,minRefreshMs=5000,timeoutMs=10000}={}) {
+  root=configPath?path.join(path.dirname(configPath),'teams','team'):null,now=Date.now,refreshMs=REFRESH_MS,minRefreshMs=5000,timeoutMs=10000}={}) {
   let fingerprint=null,generation=0,cache=null,lastSuccess=null,lastAttempt=-Infinity,pending=null;
   const base={sourceUrl:managerUrl,refreshMs};
   function config() {
     const data=JSON.parse(fs.readFileSync(configPath,'utf8'));
+    const selected=activeConnection(root,sharedConnection(data));data.apiKey=selected.apiKey;
     const source=new URL(data.quotaManagerUrl||managerUrl),api=new URL(data.apiBaseUrl);base.sourceUrl=source.href;
     if(source.protocol!=='https:'||source.origin!==api.origin||source.username||source.password||source.search||source.hash||
        typeof data.apiKey!=='string'||!data.apiKey.trim())throw Error('invalid_config');

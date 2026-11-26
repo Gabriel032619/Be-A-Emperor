@@ -1,3 +1,4 @@
+import {sharedConnection,activeConnection} from '../configuration/failover.mjs';
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {fileURLToPath} from 'node:url';
 import {connectToDaemon} from '__CLI_ROOT__/dist/utils/client.js';
 import {createPaseoApi} from '__CLI_ROOT__/node_modules/@getpaseo/client/dist/index.js';
@@ -52,7 +53,7 @@ export class Treasury{
    if(!this.connected){this.health();return;}
    await this.enroll();
    const shared=JSON.parse(fs.readFileSync(path.join(this.root,'..','..','shared-api.json'),'utf8'));
-   const scope=crypto.createHash('sha256').update(shared.apiBaseUrl+'\n'+shared.apiKey).digest('hex');
+   const scope=crypto.createHash('sha256').update(shared.apiBaseUrl+'\n'+activeConnection(this.root,sharedConnection(shared)).apiKey).digest('hex');
    try{await this.usage.poll(this.bindings,this.agents,this.quota,scope,this.connected);this.usageError=null;}catch{this.usageError='usage_observation_unavailable';}
    this.settings=readSettings(this.home);
    const result=plan(this.state,{quota:this.quota,scope,bindings:this.bindings,threshold:this.settings.thresholdCny,enabled:this.settings.enabled});this.state=result.state;this.lastError=null;this.save();
@@ -87,7 +88,7 @@ export class Treasury{
   const q=await this.reader.read({force:true});this.quota=q;
   this.settings=readSettings(this.home);
   if(!this.settings.enabled||incident.threshold!==this.settings.thresholdCny){incident.status='superseded';this.save();return;}
-  let scope;try{const shared=JSON.parse(fs.readFileSync(path.join(this.root,'..','..','shared-api.json'),'utf8'));scope=crypto.createHash('sha256').update(shared.apiBaseUrl+'\n'+shared.apiKey).digest('hex');}catch{incident.status='pending';this.save();return;}
+  let scope;try{const shared=JSON.parse(fs.readFileSync(path.join(this.root,'..','..','shared-api.json'),'utf8'));scope=crypto.createHash('sha256').update(shared.apiBaseUrl+'\n'+activeConnection(this.root,sharedConnection(shared)).apiKey).digest('hex');}catch{incident.status='pending';this.save();return;}
   if(scope!==incident.scope){incident.status='superseded';this.save();return;}
   if(!fresh(q)||Date.now()-Date.parse(q.checkedAt)>150000){incident.status='pending';this.save();return;}
   if(q.unlimited||q.remaining>=this.settings.thresholdCny){incident.status='recovered';this.state.episode=null;this.save();return;}

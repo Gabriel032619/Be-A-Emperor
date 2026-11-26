@@ -1,22 +1,44 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {keyStatus,sharedConnection,resetPrimary} from './failover.mjs';
+import {launchConnection} from './key-router.mjs';
 import {CONTEXT_DEFAULTS,validateContext,contextFor} from './context.mjs';
 import {ROOT,read,hash,atomic,family,rawModel,modelId,allowed,validateUrl,validateKey,connectionFor,initialize,HARNESSES,kimiConfiguration} from './core.mjs';
 export class TeamConfigService {
  constructor({root=ROOT,getApi,kimiFile='__KIMI_CONFIG__'}={}){this.root=root;this.getApi=getApi;this.kimiFile=kimiFile;this.busy=false;}
  async state(){const lock=path.join(this.root,'configuration','saving.lock');if(fs.existsSync(lock)){try{process.kill(read(lock).pid,0);}catch(e){if(e.code==='ESRCH')fs.unlinkSync(lock);}}const api=this.getApi();if(!api)throw Error('Paseo 尚未连接，请稍后重试');const {config:paseo}=await api.config.get();const config=initialize(this.root,paseo),secrets=read(path.join(this.root,'config.secrets.json')),shared=read(config.sharedConfigFile);return {api,paseo,config,secrets,shared};}
- async read(){const {paseo,config,secrets,shared}=await this.state();return {revision:hash({config,profiles:paseo.agentProfiles,shared:hash(shared)}),configPath:path.join(this.root,'config.json'),updatedAt:config.updatedAt,contextDefaults:validateContext(config.contextDefaults??CONTEXT_DEFAULTS),shared:{baseUrl:shared.apiBaseUrl,keyConfigured:!!shared.apiKey},employees:Object.entries(config.employees).map(([role,e])=>{const p=paseo.agentProfiles.find(p=>p.id===e.profileId);if(!p)return {role,name:role,unavailable:true,contextPolicy:contextFor(config,role)};const harness=family(p.provider);return {role,contextPolicy:contextFor(config,role),profileId:p.id,name:role==='brick'?'砖':p.name.replace(/^团队 · /,''),provider:p.provider,harness,harnessLabel:HARNESSES[harness],model:rawModel(p.model??'',harness),nativeModel:p.model,connectionNotice:harness==='kimi'&&e.connection.mode==='custom'&&!p.model?.startsWith('paseo-team-'+role+'-')?'当前 Paseo 模型选择了其他 Kimi 连接。保存此员工可重新应用专用 URL/Key。':null,modeId:p.modeId??'',thinkingOptionId:p.thinkingOptionId??'',providers:allowed(role,p.provider).map(id=>({id,label:HARNESSES[family(id)]})),connection:{mode:e.connection.mode,baseUrl:e.connection.baseUrl??shared.apiBaseUrl,keyConfigured:e.connection.mode==='custom'&&e.connection.secretRef?!!secrets.keys[e.connection.secretRef]:!!shared.apiKey,keySource:e.connection.secretRef?'custom':e.connection.mode==='account'?'account':'shared'},effect:harness==='kimi'?'新会话使用新连接；旧会话需选择新连接模型条目。':'新会话使用新配置；现有会话模型不自动改变，URL/Key 需重新加载员工。'};})};}
+ async read(){const {paseo,config,secrets,shared}=await this.state();return {revision:hash({config,profiles:paseo.agentProfiles,shared:hash(shared)}),configPath:path.join(this.root,'config.json'),updatedAt:config.updatedAt,contextDefaults:validateContext(config.contextDefaults??CONTEXT_DEFAULTS),shared:{baseUrl:shared.apiBaseUrl,keyConfigured:!!shared.apiKey,...keyStatus(this.root,sharedConnection(shared))},employees:Object.entries(config.employees).map(([role,e])=>{const p=paseo.agentProfiles.find(p=>p.id===e.profileId);if(!p)return {role,name:role,unavailable:true,contextPolicy:contextFor(config,role)};const harness=family(p.provider);return {role,contextPolicy:contextFor(config,role),profileId:p.id,name:role==='brick'?'砖':p.name.replace(/^团队 · /,''),provider:p.provider,harness,harnessLabel:HARNESSES[harness],model:rawModel(p.model??'',harness),nativeModel:p.model,connectionNotice:harness==='kimi'&&e.connection.mode==='custom'&&!p.model?.startsWith('paseo-team-'+role+'-')?'当前 Paseo 模型选择了其他 Kimi 连接。保存此员工可重新应用专用 URL/Key。':null,modeId:p.modeId??'',thinkingOptionId:p.thinkingOptionId??'',providers:allowed(role,p.provider).map(id=>({id,label:HARNESSES[family(id)]})),connection:{...(e.connection.mode==='account'?{}:keyStatus(this.root,connectionFor(config,secrets,shared,role))),mode:e.connection.mode,baseUrl:e.connection.baseUrl??shared.apiBaseUrl,keyConfigured:e.connection.mode==='custom'&&e.connection.secretRef?!!secrets.keys[e.connection.secretRef]:!!shared.apiKey,keySource:e.connection.secretRef?'custom':e.connection.mode==='account'?'account':'shared'},effect:harness==='kimi'?'新会话使用新连接；旧会话需选择新连接模型条目。':'新会话使用新配置；现有会话模型不自动改变，URL/Key 需重新加载员工。'};})};}
  async save(input){
   if(this.busy)throw Error('正在保存配置，请稍后再试');this.busy=true;
   const lock=path.join(this.root,'configuration','saving.lock');
   let locked=false;
   try{
    const before=await this.read();if(input.revision!==before.revision)throw Error('配置已被其他窗口或 Paseo 修改，请重新读取后保存');
-   if(!input||!['employee','shared','context','contextDefaults'].includes(input.kind))throw Error('无效配置请求');
+   if(!input||!['employee','shared','context','contextDefaults','resetPrimary'].includes(input.kind))throw Error('无效配置请求');
    const state=await this.state(),{api,paseo}=state;let {config,secrets,shared}=state;
    config=structuredClone(config);secrets=structuredClone(secrets);shared=structuredClone(shared);const profiles=structuredClone(paseo.agentProfiles),providers={};
    const changedRoles=[];
+   if(input.kind==='resetPrimary'){
+    if(input.role!=='shared'&&(!Object.hasOwn(config.employees,input.role)||config.employees[input.role].connection.mode!=='custom'))throw Error('请选择共享网关或员工专用连接');
+    const connection=input.role==='shared'?sharedConnection(shared):connectionFor(config,secrets,shared,input.role);
+    resetPrimary(this.root,connection);
+    return {ok:true,message:'已切回主 Key，已接入转发服务的会话从下一次请求生效；不会重启员工。',config:await this.read()};
+   }
+   function updateBackup(target,request,custom=false){
+    if(!request)return;
+    if(!['keep','replace','remove'].includes(request.action)||typeof request.enabled!=='boolean')throw Error('无效备用 Key 设置');
+    if(request.action==='remove'){delete target.backupApiKey;delete target.backupSecretRef;target.backupEnabled=false;return;}
+    if(request.action==='replace'){
+     const key=validateKey(request.apiKey);
+     if(custom){const ref='backup-'+crypto.randomUUID();secrets.keys[ref]=key;target.backupSecretRef=ref;}else target.backupApiKey=key;
+    }
+    const key=custom?secrets.keys[target.backupSecretRef]:target.backupApiKey;
+    if(request.enabled&&!key)throw Error('请先填写备用 Key，再启用自动切换');
+    const primary=custom?(target.secretRef?secrets.keys[target.secretRef]:shared.apiKey):target.apiKey;
+    if(key&&key===primary)throw Error('备用 Key 必须与主 Key 不同');
+    target.backupEnabled=request.enabled;
+   }
    if(input.kind==='context'||input.kind==='contextDefaults'){
     if(input.kind==='contextDefaults'){config.contextDefaults=validateContext(input.values);changedRoles.push(...Object.keys(config.employees).filter(r=>contextFor(config,r).mode==='inherit'));}
     else {
@@ -41,22 +63,23 @@ export class TeamConfigService {
     if(harness==='codex'){if(input.connection?.mode!=='account')throw Error('Codex 保持 GPT 账号认证');e.connection={mode:'account'};}
     else if(input.connection?.mode==='shared')e.connection={mode:'shared'};
     else if(input.connection?.mode==='custom'){
-     const c={mode:'custom',baseUrl:validateUrl(input.connection.baseUrl||shared.apiBaseUrl)};
+     const c={mode:'custom',baseUrl:validateUrl(input.connection.baseUrl||shared.apiBaseUrl),...(e.connection.mode==='custom'?{backupSecretRef:e.connection.backupSecretRef,backupEnabled:e.connection.backupEnabled}:{})};
      if(input.connection.apiKey){const ref=input.role+'-'+crypto.randomUUID();secrets.keys[ref]=validateKey(input.connection.apiKey);c.secretRef=ref;}
      else if(input.connection.keySource!=='shared'&&e.connection.secretRef)c.secretRef=e.connection.secretRef;
-     e.connection=c;
+     updateBackup(c,input.connection.backup,true);e.connection=c;
     }else throw Error('请选择共享网关或员工专用连接');
     changedRoles.push(input.role);
    }else{
     shared.apiBaseUrl=validateUrl(input.baseUrl);if(input.apiKey)shared.apiKey=validateKey(input.apiKey);
+    updateBackup(shared,input.backup);
     if(!shared.apiKey)throw Error('共享 Key 尚未配置');
     // This is the existing shared gateway; update root URL for consumers using Anthropic.
     if('baseUrl' in shared)shared.baseUrl=shared.apiBaseUrl.replace(/\/v1\/?$/,'');
     changedRoles.push(...Object.keys(config.employees).filter(r=>config.employees[r].connection.mode==='shared'||!config.employees[r].connection.secretRef&&config.employees[r].connection.mode==='custom'));
    }
-   let kimiText=fs.readFileSync(this.kimiFile,'utf8'),kimiChanged=false;
+   let kimiText=null,kimiChanged=false;
    for(const role of changedRoles){const e=config.employees[role],p=profiles.find(p=>p.id===e.profileId),h=family(p.provider);
-    if(h==='kimi'){const connection=connectionFor(config,secrets,shared,role);const k=kimiConfiguration({configText:kimiText,role,model:p.model,...connection});kimiText=k.text;kimiChanged=true;p.model=k.alias;}
+    if(h==='kimi'){kimiText??=fs.readFileSync(this.kimiFile,'utf8');const connection=await launchConnection(this.root,e.connection.mode==='shared'?'shared':'employee-'+role,connectionFor(config,secrets,shared,role));const k=kimiConfiguration({configText:kimiText,role,model:p.model,...connection});kimiText=k.text;kimiChanged=true;p.model=k.alias;}
     const original=paseo.providers?.[p.provider]??(p.provider==='team-worker-claude'?{extends:'claude',label:'Claude Code · 团队 worker',paseoTools:{enabled:false}}:{});
     if(h!=='codex'){
      const additions=[...(providers[p.provider]?.additionalModels??original.additionalModels??[])];if(!additions.some(m=>m.id===p.model))additions.push({id:p.model,label:h==='kimi'?p.name+' · '+rawModel(p.model,h)+' · 连接 '+p.model.split('/')[0].slice(-6):rawModel(p.model,h)});

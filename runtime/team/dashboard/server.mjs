@@ -22,7 +22,7 @@ export function createDashboardServer(source,{publicDir=path.join(here,'public')
     if(origin!=='http://'+host||req.headers['x-team-config']!=='1'||!String(req.headers['content-type']).startsWith('application/json')){send(403,{error:'请从团队配置页面保存'});return;}
     let body='',tooLarge=false;req.on('data',chunk=>{if(tooLarge)return;body+=chunk;if(Buffer.byteLength(body)>32768){tooLarge=true;send(413,{error:'配置请求过大'});}});
     req.on('end',()=>{if(tooLarge)return;let input;try{input=JSON.parse(body);}catch{send(400,{error:'配置格式无效'});return;}
-     void configService.save(input).then(data=>send(200,data)).catch(error=>send(400,{error:/^(配置已|请|API|员工|该职能|共享|未知员工|Codex|另一个配置|正在保存|Paseo 尚未|当前 harness|未找到员工|缺少岗位|无效配置)/.test(error.message)?error.message:'保存未完成，请重新读取配置后核对。当前员工未被重启。'}));
+     void configService.save(input).then(data=>send(200,data)).catch(error=>send(400,{error:/^(配置已|请|API|员工|该职能|共享|未知员工|Codex|另一个配置|正在保存|Paseo 尚未|当前 harness|未找到员工|缺少岗位|无效配置|无效备用|备用|本地备用)/.test(error.message)?error.message:'保存未完成，请重新读取配置后核对。当前员工未被重启。'}));
     });return;
    }
    void configService.read().then(data=>send(200,data)).catch(()=>send(503,{error:'团队配置暂时无法读取，请稍后重试'}));return;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
 import {REFRESH_MS} from './quota.mjs';
-import {family,rawModel,HARNESSES} from '../configuration/core.mjs';
+import {family,rawModel,HARNESSES,connectionFor} from '../configuration/core.mjs';
+import {sharedConnection,activeConnection} from '../configuration/failover.mjs';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
@@ -26,12 +27,12 @@ export function createChannelQuotaReader({root,client,sharedReader,getRoster=()=
    const launch=getProfiles().find(p=>p.id===e.profileId)??e.launch,name=names[role]?.name??(role==='brick'?'砖':role),live=getRoster().find(a=>a.role===role&&!a.id?.startsWith('role:')),provider=live?.provider??launch?.provider??'',nativeModel=live?.model??launch?.model??'';let harness='',configuredHarness='';try{harness=family(provider);configuredHarness=family(launch?.provider??provider);}catch{}
    const employee={role,name,model:rawModel(nativeModel,harness)||'尚未设置',harness:HARNESSES[harness]??provider,state:live?'current':'not_started',configuredModel:launch?.model?rawModel(launch.model,configuredHarness):null,pendingChange:!!live&&!!launch&&(live.provider!==launch.provider||live.model!==launch.model)};
    if(e.connection.mode==='account'){account??={id:'codex-account',label:'OpenAI · GPT 账号',kind:'account',employees:[]};account.employees.push(employee);continue;}
-   const key=e.connection.secretRef?secrets.keys[e.connection.secretRef]:shared.apiKey,url=e.connection.mode==='custom'?e.connection.baseUrl||shared.apiBaseUrl:shared.apiBaseUrl,origin=new URL(url).origin,id=hash(origin+'\n'+key).slice(0,18);
-   if(!groups.has(id))groups.set(id,{id,origin,key,quotaSource:config.quotaSources?.[origin],isShared:origin===new URL(shared.apiBaseUrl).origin&&key===shared.apiKey,employees:[]});groups.get(id).employees.push(employee);
+   const selected=activeConnection(root,connectionFor(config,secrets,shared,role)),key=selected.apiKey,url=selected.baseUrl,origin=new URL(url).origin,id=hash(origin+'\n'+key).slice(0,18);
+   if(!groups.has(id))groups.set(id,{id,origin,key,quotaSource:config.quotaSources?.[origin],isShared:origin===new URL(shared.apiBaseUrl).origin&&key===activeConnection(root,sharedConnection(shared)).apiKey,keySlot:selected.activeKey,backupEnabled:selected.backupEnabled,employees:[]});groups.get(id).employees.push(employee);
   }
   return {groups:[...groups.values()],account,revision:hash(JSON.stringify([...groups.values(),account]))};
  }
- async function remote(g,force){const meta={id:g.id,label:new URL(g.origin).hostname,kind:'gateway',host:new URL(g.origin).hostname,employees:g.employees};let q;
+ async function remote(g,force){const meta={id:g.id,label:new URL(g.origin).hostname,kind:'gateway',host:new URL(g.origin).hostname,employees:g.employees,keySlot:g.keySlot,backupEnabled:g.backupEnabled};let q;
   if(g.quotaSource?.type==='placeholder')return {...meta,status:'unavailable',stale:false,remaining:null,remainingPercent:null,currency:null,placeholder:true,error:{message:g.quotaSource.message??'暂不可查询'}};
   try{if(g.isShared)q=await sharedReader.read({force});else{const response=await fetchImpl(g.origin+'/api/usage/token',{headers:{Accept:'application/json',Authorization:'Bearer '+g.key},redirect:'error',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Object.assign(Error('quota unavailable'),{httpStatus:response.status});q={...tokenQuota(await response.json()),status:'ok',stale:false,checkedAt:new Date(now()).toISOString(),error:null};}}
   catch(e){q={...(successes.get(g.id)??{}),status:successes.has(g.id)?'stale':'unavailable',stale:true,error:{message:e.httpStatus?'渠道额度接口返回 '+e.httpStatus:'渠道未提供可用的 Key 额度信息'},attemptedAt:new Date(now()).toISOString()};}
