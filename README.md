@@ -24,6 +24,7 @@ flowchart TD
     Brick[砖 · 故障接替] -.经交接接替岗位.-> Dispatch
     History[史官 · 独立书库 / 交接核验] -.证据校验.-> Lead
     Sentinel[东厂 · 进度与停滞监督] -.停滞信号.-> Lead
+    Lead --> Resources[礼部 · 实验 API / SSH / 仓库 / 数据]
     Treasury[户部 · 余额 / token / 上下文] -.用量报告.-> Dispatch
     Treasury -.低余额提醒.-> Lead
 ```
@@ -42,6 +43,7 @@ flowchart TD
 | 御史甲 / 御史乙 | 独立评审、交换质询、回报共识与分歧 | Codex / Claude Code |
 | 东厂 | 查询进度，后台发现全员持续空闲时提醒丞相 | DeepSeek Harness |
 | 史官 | 检索持久档案、核验压缩与换 session 的交接证据 | DeepSeek Harness |
+| 礼部 | 管理实验资源索引，凭据独立私密存放；按需查询 | DeepSeek Harness |
 | 户部 | 监控余额和 token；用量问题交吏部处理 | DeepSeek Harness |
 
 具体模型版本不写死在角色 prompt 中。安装时填写可用模型，之后在 Paseo 或团队配置页调整。
@@ -97,3 +99,5 @@ flowchart TD
 本仓库没有携带模型服务或其付费额度。余额接口、原厂历史导出和图像能力均有后端差异；不支持的字段明确显示未知，不伪装成零成本或完整备份。
 
 支持在团队配置中设置共享或员工专用备用 API key；主 key 明确额度耗尽时自动切换。使用方式和已有会话迁移边界见 [备用 Key](docs/USAGE.md#备用-key)。
+
+实验资源录入与使用见 [礼部使用说明](docs/RESOURCES.md)。

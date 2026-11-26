@@ -21,7 +21,7 @@ export class NativeUsage{
  let file=this.files.get(kind+':'+sid);
  if(!file){if(kind==='claude')file=children(path.join(this.home,'.claude/projects')).map(d=>path.join(d,sid+'.jsonl')).find(fs.existsSync);
  else if(kind==='kimi')file=children(path.join(this.home,'.kimi-code/sessions')).map(d=>path.join(d,sid,'agents/main/wire.jsonl')).find(fs.existsSync);
- else if(kind==='deepseek'){const role=a.labels?.['team.role'];const base=({treasury:'treasury',historian:'history',sentinel:'sentinel'})[role];file=path.join(base?path.join(this.teamRoot,base,'deepseek-home'):path.join(this.home,'.paseo/integrations/deepseek-home'),'storages/session_projcache/sessions',sid+'.json');}
+ else if(kind==='deepseek'){const role=a.labels?.['team.role'];const base=({treasury:'treasury',historian:'history',sentinel:'sentinel',resources:'resources'})[role];file=path.join(base?path.join(this.teamRoot,base,'deepseek-home'):path.join(this.home,'.paseo/integrations/deepseek-home'),'storages/session_projcache/sessions',sid+'.json');}
  else{const dates=children(path.join(this.home,'.codex/sessions')).flatMap(children).flatMap(children);for(const d of dates){const match=fs.readdirSync(d).find(f=>f.endsWith(sid+'.jsonl'));if(match){file=path.join(d,match);break;}}}
  if(file)this.files.set(kind+':'+sid,file);}
  if(!file||!fs.existsSync(file))return {available:false,sessionId:sid,reason:'原厂用量日志未找到；仅展示 Paseo 上下文指标'};

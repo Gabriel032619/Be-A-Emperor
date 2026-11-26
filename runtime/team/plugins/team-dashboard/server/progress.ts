@@ -25,6 +25,7 @@ export function projectProgress(data:any,b:Binding):Progress{
   let summary=(n.status==='error'?n.error:null)||((n.status==='running'&&n.toolRunning)?'正在使用：'+n.lastTool:n.lastMessage)||'暂无进展摘录';
   if(n.status==='unassigned')summary='岗位已配置，尚未派发本次项目任务';
   if(n.role==='treasury'&&run.treasury){const t=run.treasury;summary=(t.enabled===false?'余额提醒已暂停':t.fresh?'后台每2分钟监测':'后台状态待核实')+' · 提醒阈值 ¥'+(t.thresholdCny??50);if(t.quota?.status==='ok')summary+=' · 最近余额 ¥'+t.quota.remaining.toFixed(2);}
+  if(n.role==='resources'&&!n.liveText&&!n.lastMessage)summary='按需管理实验 API、SSH、仓库与数据 · 凭据独立存储';
   if(n.role==='historian'&&run.history)summary=(run.history.fresh?'持续归档':'归档状态待核实')+' · '+run.history.records+' 条历史记录';
   if(n.role==='sentinel'&&run.watchdog){const labels:Record<string,string>={working:'团队在执行',observing:'正在监测空闲时长',paused:'项目暂停，停滞提醒暂停',completed:'任务已结束',cooldown:'已提醒，等待处理',waiting_user:'等待用户处理',disabled:'未启用'};summary=(run.watchdog.fresh?'后台监督在线':'后台状态待核实')+' · '+(labels[run.watchdog.mode]??'监测中');}
   if(n.assignmentStatus==='substitute')summary='接替'+n.roleLabel+' · '+summary;

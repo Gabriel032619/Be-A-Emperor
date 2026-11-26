@@ -8,7 +8,7 @@
 
 ## 两层执行与独立监督
 
-丞相 → 吏部 → 按需 worker；丞相直属御史、史官、东厂和户部。普通 worker 的 Paseo 派生工具关闭。双御史有自己的原厂检索与计算能力，由本地 runner 交换报告，避免互相不断唤醒。最终意见回丞相，不自行批准实验。
+丞相 → 吏部 → 按需 worker；丞相直属御史、史官、东厂、户部和礼部。普通 worker 的 Paseo 派生工具关闭。双御史有自己的原厂检索与计算能力，由本地 runner 交换报告，避免互相不断唤醒。最终意见回丞相，不自行批准实验。
 
 模型处理判断，程序处理去重、计时、归档、状态订阅与身份核对。空闲服务创建不等于开始模型调用。权限等待、用户暂停、未知外部结果不是可自动绕过的故障。
 
@@ -20,6 +20,7 @@
 teams/team/runs/<runId>/state.json           当前任务名册与工单
 teams/team/history/bindings.json            run → 独立史官
 teams/team/sentinel/bindings.json           run → 独立东厂
+teams/team/resources/bindings.json          run → 独立礼部
 teams/team/treasury/bindings.json           run → 独立户部
 teams/team/review/rosters/<runId>.json       本 run 的两位御史
 teams/team/history/archives/<runId>/        本 run 的书库与交接包

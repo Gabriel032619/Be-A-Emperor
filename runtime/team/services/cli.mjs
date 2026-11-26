@@ -9,5 +9,5 @@ else if(action==='ensure'){
  const {connectToDaemon}=await import('__CLI_ROOT__/dist/utils/client.js');
  const {createPaseoApi}=await import('__CLI_ROOT__/node_modules/@getpaseo/client/dist/index.js');
  const c=await connectToDaemon({target:{kind:'instance',home:'__PASEO_HOME__'}}),api=createPaseoApi(c);
- try{console.log(JSON.stringify(await ensureServices(api,root,args.run),null,2));}finally{await api.dispose();await c.close();}
+ try{console.log(JSON.stringify(await ensureServices(api,root,args.run,args.role?[args.role]:undefined),null,2));}finally{await api.dispose();await c.close();}
 }else throw Error('Use resolve or ensure');

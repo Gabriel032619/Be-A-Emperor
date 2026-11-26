@@ -6,7 +6,7 @@ import readline from 'node:readline';
 import {randomUUID} from 'node:crypto';
 
 export function serviceModels(root,role){
- if(!['sentinel','historian','treasury'].includes(role))throw Error('Unknown service role');
+ if(!['sentinel','historian','treasury','resources'].includes(role))throw Error('Unknown service role');
  const config=JSON.parse(fs.readFileSync(path.join(root,'config.json'),'utf8'));
  const paseo=JSON.parse(fs.readFileSync(path.resolve(root,'../..','config.json'),'utf8'));
  const employee=config.employees?.[role];

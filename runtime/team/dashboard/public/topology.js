@@ -1,7 +1,7 @@
 export const NODE_W=184,NODE_H=116,GAP=12,WORKER_Y=835;
 export const routePath=points=>points.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ');
 export function layoutNodes(nodes,{compact=false}={}){
- const fixed=compact?{lead:[360,150],coordinator:[360,430],sentinel:[120,150],treasury:[120,290],historian:[120,430],review_codex:[600,150],review_claude:[600,430]}:{lead:[700,200],coordinator:[700,430],sentinel:[180,180],treasury:[180,350],historian:[180,520],review_codex:[1220,200],review_claude:[1220,430]};
+ const fixed=compact?{lead:[360,150],coordinator:[360,430],sentinel:[120,150],treasury:[120,290],historian:[120,430],resources:[600,290],review_codex:[600,150],review_claude:[600,430]}:{lead:[700,200],coordinator:[700,430],sentinel:[180,180],treasury:[180,350],historian:[180,520],resources:[1220,350],review_codex:[1220,180],review_claude:[1220,520]};
  ['engineer','code','research','ideas','visual','writer','brick'].forEach((r,i)=>fixed[r]=compact?[i===6?360:120+(i%3)*240,655+Math.floor(i/3)*160]:[130+i*190,WORKER_Y]);
  const active=nodes.filter(n=>n.group!=='replaced'),replaced=nodes.filter(n=>n.group==='replaced');
  let extra=0;const positions=new Map(active.map(n=>{const i=extra;const at=fixed[n.role]??(compact?[120+(extra++%3)*240,1135+Math.floor(i/3)*160]:[130+(extra++%7)*190,1020+Math.floor(i/7)*170]);return [n.id,at];}));

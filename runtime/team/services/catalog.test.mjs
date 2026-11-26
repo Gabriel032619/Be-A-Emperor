@@ -5,7 +5,7 @@ import {serviceModels,catalogResponder,serveCatalogIfUnbound} from './catalog.mj
 function fixture(){
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'team-catalog-')),root=path.join(home,'teams/team');fs.mkdirSync(root,{recursive:true});
  const employees={},profiles=[],providers={};
- for(const role of ['sentinel','historian','treasury']){
+ for(const role of ['sentinel','historian','treasury','resources']){
   const provider=`team-${role}-deepseek`,model=JSON.stringify(['paseo-deepseek',role+'-current']);
   employees[role]={profileId:role,launch:{provider,model:'stale'},connection:{secretRef:'must-not-read'}};
   profiles.push({id:role,provider,model});providers[provider]={additionalModels:[{id:model},{id:'alternative',label:'Alternative'}]};
@@ -15,7 +15,7 @@ function fixture(){
  return {root,close:()=>fs.rmSync(home,{recursive:true,force:true})};
 }
 test('unbound provider discovery returns each live role model, without secrets or bindings',()=>{
- const f=fixture();try{for(const role of ['sentinel','historian','treasury']){
+ const f=fixture();try{for(const role of ['sentinel','historian','treasury','resources']){
   const models=serviceModels(f.root,role);assert.equal(models.currentModelId,JSON.stringify(['paseo-deepseek',role+'-current']));
   assert.equal(models.availableModels.length,2);assert.equal(models.availableModels[0].name,role+'-current');
   assert.ok(!JSON.stringify(models).includes('must-not-read'));

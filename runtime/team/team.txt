@@ -30,3 +30,5 @@
 全文保留在史官持久书库，通过定向检索取证；新会话只带必要约束、任务索引和来源 ID。无工作不为“整理历史”唤醒模型。完整协议：__PASEO_HOME__/teams/team/treasury/usage/PROTOCOL.txt。
 
 员工定位：调用前用 paseo-team resolve --run 本次run --role 稳定角色 查询真实 agentId；并行同岗位时加 --task-id 工单ID。不得用显示名称全局匹配、跨项目猜 ID 或把 register 失败当作登记成功。register 自动保留按员工和工单的成员登记；缺失或歧义先核对本 run，禁止重跑已完成工单。
+
+实验资源需要登记、查找或认证故障时，按 __PASEO_HOME__/teams/team/resources/PROTOCOL.txt 交本 run 的礼部（resources）处理；只传资源ID和脱敏错误。已在途实验连接不迁移、不打断。

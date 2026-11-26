@@ -8,7 +8,7 @@ export const taskRevision=t=>crypto.createHash('sha256').update(JSON.stringify(t
 
 export function normalizeTasks(board,people,clean,reconciliations={}){
  const lookup=new Map(people.map(a=>[a.id,a]));
- const agentLabel=id=>{const a=lookup.get(id),role=Object.entries(board.agents??{}).find(([,v])=>v.agentId===id)?.[0]??a?.labels?.['team.role'];return ({lead:'丞相',coordinator:'吏部 · 调度',engineer:'工部 · 工程',code:'将作监 · 代码',research:'格物院 · 研究',ideas:'参谋院 · 献策',visual:'画院 · 绘图',writer:'翰林院 · 撰文',brick:'砖',sentinel:'东厂 · 哨兵',historian:'史官'})[role]??clean(a?.title??'负责人未登记',120);};
+ const agentLabel=id=>{const a=lookup.get(id),role=Object.entries(board.agents??{}).find(([,v])=>v.agentId===id)?.[0]??a?.labels?.['team.role'];return ({lead:'丞相',coordinator:'吏部 · 调度',engineer:'工部 · 工程',code:'将作监 · 代码',research:'格物院 · 研究',ideas:'参谋院 · 献策',visual:'画院 · 绘图',writer:'翰林院 · 撰文',brick:'砖',sentinel:'东厂 · 哨兵',historian:'史官',treasury:'户部 · 司库',resources:'礼部 · 资源'})[role]??clean(a?.title??'负责人未登记',120);};
  return Object.entries(board.tasks??{}).map(([id,t])=>{
   const owner=t.owner_agent_id??t.owner??t.worker_agent_id??board.agents?.[t.role]?.agentId??null;
   const worker=t.worker_agent_id??board.agents?.[t.role]?.agentId??null;

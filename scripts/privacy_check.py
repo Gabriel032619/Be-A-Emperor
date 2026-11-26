@@ -10,7 +10,7 @@ def scan():
  for p in ROOT.rglob('*'):
   if not p.is_file() or set(p.relative_to(ROOT).parts)&DENIED_DIRS:continue
   rel=p.relative_to(ROOT)
-  if p.suffix in ['.sqlite','.jsonl'] or p.name in ['shared-api.json','config.secrets.json','session.key','HEALTH.json']:errors.append((str(rel),'runtime data file'));continue
+  if p.name.endswith('.secrets.json') or p.suffix in ['.sqlite','.jsonl'] or p.name in ['shared-api.json','config.secrets.json','session.key','HEALTH.json']:errors.append((str(rel),'runtime data file'));continue
   try:s=p.read_text()
   except UnicodeError:errors.append((str(rel),'unexpected binary'));continue
   if re.search(r'/Users/[A-Za-z0-9][^\s/]+/|/home/[A-Za-z0-9][^\s/]+/',s):errors.append((str(rel),'personal absolute path'))

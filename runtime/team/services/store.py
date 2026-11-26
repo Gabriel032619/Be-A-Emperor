@@ -7,7 +7,7 @@ def read(p):return json.loads(p.read_text())
 def write(p,d):
     p.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     t=p.with_name(p.name+'.'+str(os.getpid())+'.tmp');t.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n');t.chmod(0o600);t.replace(p)
-role=payload['role'];kind={'historian':'history','sentinel':'sentinel'}[role]
+role=payload['role'];kind={'historian':'history','sentinel':'sentinel','resources':'resources'}[role]
 b=payload['binding'];rid=b['runId']
 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,100}',rid):raise ValueError('invalid run')
 run=root/'runs'/rid

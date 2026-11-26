@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const serviceKinds={historian:'history',sentinel:'sentinel',treasury:'treasury'};
+export const serviceKinds={historian:'history',sentinel:'sentinel',treasury:'treasury',resources:'resources'};
 export function validRun(runId){if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(runId??''))throw Error('invalid team run');return runId;}
 export function readBoard(root,runId){const s=JSON.parse(fs.readFileSync(path.join(root,'runs',validRun(runId),'state.json'),'utf8'));if(s.run_id!==runId||!s.workspace||!s.project||!s.agents?.lead?.agentId)throw Error('unbound team run');return s;}
 export function assertBinding(b,s){

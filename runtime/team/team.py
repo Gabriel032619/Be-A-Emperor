@@ -251,7 +251,7 @@ def resolve(a):
     state=read(runpath(a.run)/'state.json')
     entries=list(state.get('members',{}).values())
     entries += [{**e,'role':role} for role,e in state.get('agents',{}).items()]
-    for role,kind in [('historian','history'),('sentinel','sentinel'),('treasury','treasury')]:
+    for role,kind in [('historian','history'),('sentinel','sentinel'),('treasury','treasury'),('resources','resources')]:
       p=ROOT/kind/'bindings.json'
       if p.exists():entries += [{'agentId':b['agentId'],'role':role,'parentAgentId':b['leadId']} for b in read(p).get('bindings',[]) if b['runId']==a.run and b['workspaceId']==state['workspace'] and b['cwd']==state['project']]
     p=ROOT/'review/rosters'/(a.run+'.json')

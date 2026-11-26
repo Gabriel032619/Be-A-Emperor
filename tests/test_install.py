@@ -10,7 +10,7 @@ class InstallTests(unittest.TestCase):
  def test_render_is_scoped_and_has_no_real_credentials(self):
   self.args.render_only=True;m.install(self.args);r=self.home/'teams/team'
   self.assertEqual(json.loads((r/'history/bindings.json').read_text()),{'bindings':[]});self.assertEqual(json.loads((r/'sentinel/bindings.json').read_text()),{'bindings':[]})
-  self.assertFalse(any((r/'runs').iterdir()));self.assertEqual(len(json.loads((self.home/'config.json').read_text())['daemon']['agentProfiles']),14)
+  self.assertFalse(any((r/'runs').iterdir()));self.assertEqual(len(json.loads((self.home/'config.json').read_text())['daemon']['agentProfiles']),15)
   for p in r.rglob('*'):
    if p.is_file():self.assertNotIn('__PASEO_HOME__',p.read_text())
   self.assertTrue((self.home/'bin/paseo-team').stat().st_mode&0o100)

@@ -4,3 +4,5 @@
 
 共同规则：__PASEO_HOME__/teams/team/team.txt；当前任务以本 run 状态和用户约束为准。遵守原生父子权限，禁止跨项目复用服务、绕过权限或私改模型/凭据。未派工不声称运行，未验收不声称完成。
 每个正常任务边界读取 node __PASEO_HOME__/teams/team/configuration/context.mjs --role brick；超额按 __PASEO_HOME__/teams/team/treasury/usage/PROTOCOL.txt 执行，不为维护中断在途任务或唤醒无任务员工。恢复时先读本 run 的短 context-maintenance.json 与当前岗位规则版本，不加载整份旧聊天。
+
+实验资源需要登记、查找或认证故障时，按 __PASEO_HOME__/teams/team/resources/PROTOCOL.txt 交本 run 的礼部（resources）处理；只传资源ID和脱敏错误。已在途实验连接不迁移、不打断。

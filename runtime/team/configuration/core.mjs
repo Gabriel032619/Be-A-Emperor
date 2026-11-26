@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 export const ROOT='__PASEO_HOME__/teams/team';
-export const IDS={lead:'team-lead',coordinator:'team-coordinator',engineer:'team-engineer',code:'team-code',research:'team-research',ideas:'team-ideas',visual:'team-visual',brick:'team-brick',writer:'team-writer',sentinel:'team-sentinel',historian:'team-historian',review_codex:'team-review-codex',review_claude:'team-review-claude',treasury:'team-treasury'};
+export const IDS={lead:'team-lead',coordinator:'team-coordinator',engineer:'team-engineer',code:'team-code',research:'team-research',ideas:'team-ideas',visual:'team-visual',brick:'team-brick',writer:'team-writer',sentinel:'team-sentinel',historian:'team-historian',review_codex:'team-review-codex',review_claude:'team-review-claude',treasury:'team-treasury',resources:'team-resources'};
 export const HARNESSES={claude:'Claude Code',codex:'Codex · GPT 账号',kimi:'Kimi Code',deepseek:'DeepSeek Harness',zcode:'ZCode',antigravity:'Antigravity'};
 export const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 export const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');

@@ -10,7 +10,7 @@ ROLES={
  'visual':('画院 · 绘图','team-worker-kimi','kimi'), 'brick':('团队 · 砖 Kimi','kimi','kimi'),
  'writer':('翰林院 · 撰文','deepseek','deepseek'), 'sentinel':('东厂 · 哨兵','team-sentinel-deepseek','deepseek'),
  'historian':('史官 · 历史记录','team-historian-deepseek','deepseek'), 'review_codex':('御史 · 甲席','team-review-codex','codex'),
- 'review_claude':('御史 · 乙席','team-review-claude','claude'), 'treasury':('户部 · 司库','team-treasury-deepseek','deepseek')}
+ 'review_claude':('御史 · 乙席','team-review-claude','claude'), 'treasury':('户部 · 司库','team-treasury-deepseek','deepseek'), 'resources':('礼部 · 资源','team-resources-deepseek','deepseek')}
 PLUGINS=['team-direct-entry','team-dashboard','team-history','team-watchdog','team-treasury','team-review']
 def now():return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def read(p):return json.loads(Path(p).read_text())
@@ -39,6 +39,7 @@ def generate(home,models,args):
   p={'id':'team-'+role,'name':name,'provider':provider,'model':native_model(harness,models[harness]),'notes':f'{name}；岗位职责见 {team}/roles/{role}.txt。具体模型由用户在 Paseo 调整；仅在明确团队请求时按需调用。'}
   profile.append(p);bindings[role]={'profileId':p['id'],'name':name,'roleFile':str(team/'roles'/f'{role}.txt'),'provider':provider,'model':p['model']}
   employees[role]={'profileId':p['id'],'launch':{'provider':provider,'model':p['model'],'harness':harness},'connection':{'mode':'account' if harness=='codex' else 'shared'}}
+  if role=='resources':employees[role]['contextPolicy']={'mode':'custom','values':{'targetTokens':6000,'warnTokens':10000,'compactTokens':16000,'maxTokens':24000}}
   names[role]={'name':'砖' if role=='brick' else name.split(' · ')[0],'label':name,'profileId':p['id']}
  providers={'team-lead-auto':{'extends':'claude','label':'Claude · 丞相','paseoTools':{'enabled':True}},
  'team-worker-codex':{'extends':'codex','paseoTools':{'enabled':False}},'team-review-codex':{'extends':'codex','paseoTools':{'enabled':False}},
@@ -49,7 +50,7 @@ def generate(home,models,args):
   providers[name]={'extends':'acp','label':name,'command':[args.node_bin,str(home/'integrations'/integration/'launch.mjs')],'enabled':True}
  providers['zcode']['env']={'ZCODE_BIN':args.zcode_bin,'ZCODE_NODE':args.node_bin,'ZCODE_ACP_RUNTIME':'node','ZCODE_ACP_MODE':'build','ZCODE_SHARED_API_CONFIG':str(home/'shared-api.json')}
  providers['zcode']['additionalModels']=[{'id':native_model('zcode',models['zcode']),'label':models['zcode'],'isDefault':True}]
- for role in ['sentinel','historian','treasury']:
+ for role in ['sentinel','historian','treasury','resources']:
   folder='history' if role=='historian' else role
   providers['team-'+role+'-deepseek']={'extends':'acp','label':ROLES[role][0],'command':[args.node_bin,str(team/folder/'launch.mjs')],'paseoTools':{'enabled':False},'enabled':True}
  for base in ['kimi','deepseek']:
@@ -60,7 +61,7 @@ def generate(home,models,args):
  'role-bindings.json':{'source':'Live Paseo profiles; preserve user model choices.','roles':bindings},'role-names.json':{'roles':names},
  'config.json':{'schemaVersion':1,'revision':1,'updatedAt':now(),'sharedConfigFile':str(home/'shared-api.json'),'employees':employees,'contextDefaults':{'targetTokens':30000,'warnTokens':40000,'compactTokens':60000,'maxTokens':100000}},
  'config.secrets.json':{'keys':{}},'direct-entry-targets.json':{'existingLeads':{}},'skill-bindings.json':{'roles':{},'note':'Install optional role skills explicitly; see docs/SKILLS.md.'},
- 'history/bindings.json':{'bindings':[]},'sentinel/bindings.json':{'bindings':[]},'treasury/bindings.json':{'bindings':[]},
+ 'resources/bindings.json':{'bindings':[]},'resources/private/resources.secrets.json':{'schemaVersion':1,'runs':{}},'history/bindings.json':{'bindings':[]},'sentinel/bindings.json':{'bindings':[]},'treasury/bindings.json':{'bindings':[]},
  'services/config.json':{'schemaVersion':1,'installedAt':now(),'runs':[],'autoEnrollNewRuns':True},
  'watchdog/config.json':{'schemaVersion':1,'installedAt':now(),'runs':[],'autoEnrollNewRuns':True,'limits':{'idleMs':300000,'cooldownMs':900000,'maxAlertsPerEpisode':2,'maxAlertsPerHour':3}},
  'treasury/config.json':{'installedAt':now(),'runs':[],'autoEnrollNewRuns':True,'thresholdCny':50,'intervalMs':120000},

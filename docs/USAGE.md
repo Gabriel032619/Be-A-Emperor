@@ -104,3 +104,7 @@ paseo-team watchdog --run YOUR_RUN_ID --state paused --reason "用户暂停"
 开发日志可用 `paseo plugin logs 插件ID`；不要把原始凭据文件、运行书库或完整会话直接上传到 issue。
 
 哨兵支持从相同 DeepSeek 原生 session 回放聊天问答。重新加载时只读取该 session 的本地记录，校验项目路径，排除监测快照、系统提示和压缩检查点；不会重新发送历史给模型。Paseo 的回放时间可能显示为加载时刻，实际事件时间以原生档案和报告中的观察时间为准。
+
+## 实验资源
+
+礼部负责测试 API、SSH、GitHub 和数据资源的脱敏索引、配置核查与状态登记；只在需要时调用。私密录入、环境变量使用和权限说明见 [礼部使用说明](RESOURCES.md)。

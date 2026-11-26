@@ -1,0 +1,3 @@
+实验资源触发规则（礼部，role=resources）：仅在已授权工单需要测试 API、SSH、GitHub 仓库或数据位置，或这些资源认证/连通性出错时触发。通过 paseo-team resolve --run 当前runID --role resources 获取本项目礼部；不得按名字跨项目匹配。给礼部的任务只含资源ID/用途/脱敏错误，不含凭据。礼部返回短缺口与配置/观察状态，由吏部安排实际执行；礼部不自动消耗实验预算。
+凭据由本机操作员经 resources/cli.mjs put --run 当前runID 的 stdin 导入独立私密文件。员工使用 resources/cli.mjs exec --run 当前runID --id 资源ID -- 程序 参数 取得子进程环境，禁止 cat 私密文件、env/printenv、回显密钥和完整请求头。API环境：EXPERIMENT_API_URL/EXPERIMENT_API_KEY/EXPERIMENT_MODEL；SSH：EXPERIMENT_SSH_HOST/EXPERIMENT_SSH_PORT/EXPERIMENT_SSH_USER/EXPERIMENT_SSH_IDENTITY_FILE；仓库：EXPERIMENT_GITHUB_URL/GH_TOKEN；数据：EXPERIMENT_DATA_PATH/EXPERIMENT_DATA_URL/EXPERIMENT_DATA_TOKEN。SSH 保持正常主机指纹校验，不自动关闭验证。不自动 git push 或更改远端。
+只传资源ID和脱敏检查结论进工单、史官续接卡与看板。发现新资源需要登记时向丞相报缺口，不能从历史聊天/日志自动搜集密钥。新增礼部不授权迁移当前正在使用的实验连接；在后续自然工单边界使用。

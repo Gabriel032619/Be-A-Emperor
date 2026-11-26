@@ -13,7 +13,7 @@ function fixture(){
  }
  write(path.join(root,'history/bindings.json'),{bindings:rows});write(path.join(root,'sentinel/bindings.json'),{bindings:[]});
  write(path.join(root,'services/config.json'),{installedAt:'2026-11-26T09:00:00Z',autoEnrollNewRuns:true,runs:[]});
- write(path.join(dir,'config.json'),{daemon:{agentProfiles:[{id:'team-historian',name:'史官',provider:'team-historian-deepseek',model:'deepseek-mine',thinkingOptionId:'high'},{id:'sentinel-custom',name:'东厂',provider:'team-sentinel-deepseek',model:'deepseek-other'}]}});
+ write(path.join(dir,'config.json'),{daemon:{agentProfiles:[{id:'team-historian',name:'史官',provider:'team-historian-deepseek',model:'deepseek-mine',thinkingOptionId:'high'},{id:'team-resources',name:'礼部',provider:'team-resources-deepseek',model:'deepseek-resource'},{id:'sentinel-custom',name:'东厂',provider:'team-sentinel-deepseek',model:'deepseek-other'}]}});
  const api={agents:{ref:id=>({refresh:async()=>agents.has(id)?{agent:agents.get(id)}:null,current:()=>agents.get(id)})},workspaces:{ref:ws=>({agents:{create:async input=>{assert.equal(input.prompt,undefined,'enrollment must never start a model turn');creates.push(input);const a={id:input.agentId,workspaceId:ws,cwd:'/same-project',labels:{...input.labels,'paseo.parent-agent-id':input.parent},provider:input.config.provider.split('/')[0],model:input.config.provider.split('/').slice(1).join('/'),status:'idle'};agents.set(a.id,a);return {current:()=>a};}}})}};
  return {dir,root,write,boards,rows,agents,api,creates,close:()=>fs.rmSync(dir,{recursive:true,force:true})};
 }
@@ -40,7 +40,7 @@ test('wrong role/run/parent/workspace is not a service instance',()=>{const f=fi
 }finally{f.close();}});
 test('enroll binds separate idle services and is idempotent without changing business work',async()=>{const f=fixture();try{
  const a=await ensureServices(f.api,f.root,'a'),b=await ensureServices(f.api,f.root,'b');await ensureServices(f.api,f.root,'a');
- assert.equal(f.creates.length,4);assert.notEqual(a.historian.agentId,b.historian.agentId);assert.notEqual(a.sentinel.agentId,b.sentinel.agentId);
+ assert.equal(f.creates.length,6);assert.notEqual(a.historian.agentId,b.historian.agentId);assert.notEqual(a.sentinel.agentId,b.sentinel.agentId);assert.notEqual(a.resources.agentId,b.resources.agentId);assert.equal(a.resources.model,'deepseek-resource');
  for(const id of ['a','b']){const board=JSON.parse(fs.readFileSync(path.join(f.root,'runs',id,'state.json')));assert.deepEqual(board.tasks,{keep:{status:'running'}});assert.equal(board.agents.historian.parentAgentId,'lead-'+id);assert.equal(board.agents.sentinel.parentAgentId,'lead-'+id);}
  assert.equal(a.historian.model,'deepseek-mine');assert.equal(a.sentinel.model,'deepseek-other');
  assert.deepEqual(eligibleRuns(f.root),['a','b']);
