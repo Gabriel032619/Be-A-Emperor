@@ -94,9 +94,13 @@ paseo-team watchdog --run YOUR_RUN_ID --state paused --reason "用户暂停"
 | 有计划无员工 | 查看 state 和原生 ID；要求吏部执行已有合同，不重复 start |
 | 史官 scope mismatch | 显式 resolve 当前 run，核对四项身份，不使用旧项目 ID |
 | 史官归档不存在 | team-history 状态、services/HEALTH.json、对应 archive/HEALTH.json |
+| 东厂/史官/户部模型选择显示错误 | 更新服务启动器；模型目录探测没有员工 ID，应只读模型配置，不按业务派工要求绑定项目 |
+| 哨兵答完仍转圈，停止按钮无效 | 先核对原生 status 和 activeTurn；若已 idle 且无活动回合，重建客户端窗口以清除发送状态残留，不重启 daemon 或停止其他员工 |
 | `provider_not_configured` | 独立检查账号、模型 ID、网关协议；不要自行换账号绕过 |
 | 额度为空 | 是否支持对应 schema、同源、key 可用；未知不当 0 |
 | 看板上下文仍很大 | 核对当前 session ID、原生 compact 完成记录与下一次真实 input，摘要不算压缩 |
 | 插件加载失败 | 检查版本范围和日志；0.12+ 需要迁移 API |
 
 开发日志可用 `paseo plugin logs 插件ID`；不要把原始凭据文件、运行书库或完整会话直接上传到 issue。
+
+哨兵支持从相同 DeepSeek 原生 session 回放聊天问答。重新加载时只读取该 session 的本地记录，校验项目路径，排除监测快照、系统提示和压缩检查点；不会重新发送历史给模型。Paseo 的回放时间可能显示为加载时刻，实际事件时间以原生档案和报告中的观察时间为准。

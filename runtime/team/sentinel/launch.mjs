@@ -1,4 +1,5 @@
 import {selectBinding,assertPromptScope} from '../services/scope.mjs';
+import {serveCatalogIfUnbound} from '../services/catalog.mjs';
 import {withTeamConnection} from '__PASEO_HOME__/teams/team/configuration/runtime.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +7,9 @@ import readline from 'node:readline';
 import {spawn} from 'node:child_process';
 import {Observer} from './collector.mjs';
 import {injectedPrompt} from './core.mjs';
+import {readNativeHistory,replayUpdates} from './replay.mjs';
 const root=path.dirname(new URL(import.meta.url).pathname);
+if(await serveCatalogIfUnbound(path.dirname(root),'sentinel'))process.exit(0);
 const shared=withTeamConnection(JSON.parse(fs.readFileSync('__PASEO_HOME__/shared-api.json','utf8')),'deepseek');
 if(!shared.models?.deepseek?.length||!shared.apiKey)throw Error('DeepSeek 共享凭据未配置');
 const dshHome=path.join(root,'deepseek-home');fs.mkdirSync(dshHome,{recursive:true,mode:0o700});
@@ -28,7 +31,10 @@ async function fromParent(m){
  try {
   if(m.method==='initialize')initRequests.add(m.id);
   if(['session/new','session/resume','session/load'].includes(m.method)){
-   const b=getBinding(m.params.cwd);pending.set(m.id,{binding:b,nativeId:m.params.sessionId});m.params={...m.params,mcpServers:[]};
+   const b=getBinding(m.params.cwd);
+   const history=m.method==='session/load'?readNativeHistory(dshHome,b,m.params.sessionId):null;
+   pending.set(m.id,{binding:b,nativeId:m.params.sessionId,history});m.params={...m.params,mcpServers:[]};
+   if(m.method==='session/load')m.method='session/resume';
   }
   if(m.method==='session/prompt'){
    const b=sessions.get(m.params.sessionId);assertPromptScope(b,m.params.prompt);if(!b)throw Error('哨兵会话尚未绑定团队');
@@ -41,8 +47,8 @@ async function fromParent(m){
 readline.createInterface({input:process.stdin}).on('line',line=>{try{void fromParent(JSON.parse(line));}catch{}}).on('close',()=>child.kill('SIGTERM'));
 readline.createInterface({input:child.stdout}).on('line',line=>{
  try{const m=JSON.parse(line);
-  if(initRequests.has(m.id)){initRequests.delete(m.id);if(m.result&&!guarded()){sendParent({jsonrpc:'2.0',id:m.id,error:{code:-32603,message:'哨兵只读保护未加载，已拒绝启动'}});child.kill('SIGTERM');return;}}
-  if(pending.has(m.id)){const entry=pending.get(m.id);pending.delete(m.id);const sid=m.result?.sessionId??entry.nativeId;if(m.result){if(!sid||!guarded(sid)){sendParent({jsonrpc:'2.0',id:m.id,error:{code:-32603,message:'哨兵会话只读保护未生效，已拒绝启动'}});child.kill('SIGTERM');return;}sessions.set(sid,entry.binding);}}
+  if(initRequests.has(m.id)){initRequests.delete(m.id);if(m.result&&!guarded()){sendParent({jsonrpc:'2.0',id:m.id,error:{code:-32603,message:'哨兵只读保护未加载，已拒绝启动'}});child.kill('SIGTERM');return;}if(m.result)m.result.agentCapabilities={...m.result.agentCapabilities,loadSession:true};}
+  if(pending.has(m.id)){const entry=pending.get(m.id);pending.delete(m.id);const sid=m.result?.sessionId??entry.nativeId;if(m.result){if(!sid||!guarded(sid)){sendParent({jsonrpc:'2.0',id:m.id,error:{code:-32603,message:'哨兵会话只读保护未生效，已拒绝启动'}});child.kill('SIGTERM');return;}sessions.set(sid,entry.binding);if(entry.history)for(const update of replayUpdates(sid,entry.history))sendParent(update);}}
   if(m.method==='session/request_permission'){sendChild({jsonrpc:'2.0',id:m.id,result:{outcome:{outcome:'cancelled'}}});return;}
   sendParent(m);
  }catch{process.stderr.write('sentinel: ignored non-protocol output\n');}

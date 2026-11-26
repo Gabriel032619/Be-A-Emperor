@@ -1,4 +1,5 @@
 import {selectBinding,assertPromptScope} from '../services/scope.mjs';
+import {serveCatalogIfUnbound} from '../services/catalog.mjs';
 import {preparePrompt} from './instructions.mjs';
 import {withTeamConnection} from '__PASEO_HOME__/teams/team/configuration/runtime.mjs';
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import {spawn} from 'node:child_process';
 import {query} from './query.mjs';
 import {scrub,atomic,hash,now} from './archive.mjs';
 const root=path.dirname(new URL(import.meta.url).pathname);
+if(await serveCatalogIfUnbound(path.dirname(root),'historian'))process.exit(0);
 const shared=withTeamConnection(JSON.parse(fs.readFileSync('__PASEO_HOME__/shared-api.json','utf8')),'deepseek');
 if(!shared.models?.deepseek?.length||!shared.apiKey)throw Error('DeepSeek 共享凭据未配置');
 const dshHome=path.join(root,'deepseek-home');fs.mkdirSync(dshHome,{recursive:true,mode:0o700});
