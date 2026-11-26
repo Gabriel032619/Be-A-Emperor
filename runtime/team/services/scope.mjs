@@ -31,7 +31,7 @@ export function assertPromptScope(binding,parts){
 }
 export function assertCaller(board,actor,root){
  if(!actor)return;
- const ids=new Set(Object.values(board.agents??{}).map(a=>a.agentId));
+ const ids=new Set([...Object.values(board.agents??{}),...Object.values(board.members??{})].map(a=>a.agentId));
  if(root){
   const file=path.join(root,'review/rosters',validRun(board.run_id)+'.json');
   if(fs.existsSync(file)){

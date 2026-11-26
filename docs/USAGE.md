@@ -58,9 +58,22 @@ key 保存在本机受限文件中，浏览器响应只显示是否配置；不�
 
 默认每 120 秒查询一次。`shared-api.json.quotaManagerUrl` 可指定与你 API URL **同源、HTTPS** 的额度管理器，例如 `https://gateway.example/quota_manager/`，适配器会 GET `api/v1/quota`。返回 schema 见 `dashboard/quota.mjs`；这不是所有 OpenAI 兼容网关的通用余额 API。
 
-没有兼容接口就保留占位符。不得为了查余额把 key 发到另一个域名。自定义渠道可在团队配置 `quotaSources` 中保留 manual 占位。默认低余额阈值 50 元；只有已识别的人民币额度才按人民币规则报警。
+没有兼容接口就保留占位符。不得为了查余额把 key 发到另一个域名。自定义渠道可在团队配置 `quotaSources` 中保留 manual 占位。默认低余额阈值 50 元；可在团队配置 → 各渠道低余额提醒中为每个 API origin 单独设置金额和开关。只有已识别的人民币额度才按人民币规则报警。不同渠道独立去重、恢复和重新布防；修改一个渠道不会改变其他渠道。
 
-可向户部明确提出“把低余额提醒改为 80 元”。它先读取设置 revision，再写入新阈值；自动告警复核回合不允许修改设置。token 与上下文问题交吏部，余额低于阈值交丞相告知用户。
+DeepSeek 官方渠道使用 `https://api.deepseek.com` 和模型 ID `deepseek-flash`（V4.1 Flash），余额通过同源 `/user/balance` 查询。官方 key 只保存在本机专用连接中，不作为仓库默认值发布。
+
+可向户部明确提出“把 DeepSeek 官方渠道低余额提醒改为 5 元”，其工具参数为 `channelOrigin=https://api.deepseek.com`、`thresholdCny=5`；其他渠道保持原值。也可提出“把默认低余额提醒改为 80 元”。它先读取设置 revision，再写入新阈值；自动告警复核回合不允许修改设置。token 与上下文问题交吏部，余额低于阈值交丞相告知用户。
+
+## 员工登记与定位
+
+`register` 从原生 SDK 获取真实 workspace、labels 和父级，不依赖 Paseo 0.11.x CLI `inspect` 的简略展示字段。每次原生创建后都应登记；同岗位不同工单可以并行，并保留按 agent ID 的 `state.members` 记录。同工单换人仍需明确交接，不静默覆盖。
+
+```bash
+paseo-team resolve --run YOUR_RUN_ID --role writer
+paseo-team resolve --run YOUR_RUN_ID --role research --task-id YOUR_TASK_ID
+```
+
+查询只在本 run 内进行，核验项目、workspace、角色、原生父级和归档状态。并行岗位没有唯一目标时要求明确工单；协调员查询返回当前接替者（包括砖），不按显示名称跨项目搜索。找不到员工时先修复登记；不能把“逻辑记录在说明文档里”当作真实绑定成功，也不自动重跑已完成任务。
 
 ## 停滞与故障
 

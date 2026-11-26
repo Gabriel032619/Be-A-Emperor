@@ -12,7 +12,7 @@ export function apply(ctx) {
  const output={schema:{type:'string'},render:(_args,value)=>[{type:'text',text:value}]};
  ctx.tools.register(defineTool({name:ALLOWED[0],description:'读取户部当前人民币提醒阈值、开关与revision。修改前必须先读取。',parameters:{},output,
   execute(){return Promise.resolve(JSON.stringify(readSettings(home)));}}));
- ctx.tools.register(defineTool({name:ALLOWED[1],description:'按用户明确要求修改共享余额提醒阈值或开关。先get_treasury_settings，再提交expectedRevision。仅修改提醒；查询仍每120秒一次，接收人仍为丞相。不改额度、凭据、充值或业务任务。成功后按返回值告知用户。后台告警复核期间禁止修改。',parameters:{thresholdCny:{type:'number',description:'人民币提醒阈值，0.01至1000000，最多两位小数；余额严格低于它时通知。'},enabled:{type:'boolean',description:'仅用户明确要求暂停或恢复提醒时设置。'},expectedRevision:{type:'number',required:true,description:'刚读取的revision，防止覆盖他人修改。'}},output,
+ ctx.tools.register(defineTool({name:ALLOWED[1],description:'按用户明确要求按渠道修改余额提醒阈值或开关。先get_treasury_settings，再提交expectedRevision。仅修改提醒；查询仍每120秒一次，接收人仍为丞相。不改额度、凭据、充值或业务任务。成功后按返回值告知用户。后台告警复核期间禁止修改。',parameters:{channelOrigin:{type:'string',description:'可选，指定渠道 origin（例如 https://api.deepseek.com）；从快照确认准确值。省略时修改默认提醒设置。'},thresholdCny:{type:'number',description:'人民币提醒阈值，0.01至1000000，最多两位小数；余额严格低于它时通知。'},enabled:{type:'boolean',description:'仅用户明确要求暂停或恢复提醒时设置。'},expectedRevision:{type:'number',required:true,description:'刚读取的revision，防止覆盖他人修改。'}},output,
   execute(args,exec){
    let access;try{access=JSON.parse(fs.readFileSync(path.join(home,'turn-access',exec.agent.id+'.json'),'utf8'));}catch{}
    if(!access?.allowSettings||access.pid!==process.pid)throw Error('只有普通对话可修改提醒，后台自动复核不得修改。');

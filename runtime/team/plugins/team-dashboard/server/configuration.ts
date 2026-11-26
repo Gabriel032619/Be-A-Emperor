@@ -22,7 +22,7 @@ export function contributeConfiguration(server:PluginServerContext,root=defaultR
   const connection=await launchConnection(root,employee.connection.mode==='shared'?'shared':'employee-'+role,connectionFor(config,read(path.join(root,'config.secrets.json')),shared,role));
   const key=connection.apiKey,url=connection.baseUrl;
   if(!key||!url)throw Error('员工 API 连接尚未配置');
-  const result={...env,PASEO_TEAM_ROLE:String(role),PASEO_TEAM_HARNESS:h,PASEO_TEAM_API_URL:String(url),PASEO_TEAM_API_KEY:String(key),PASEO_TEAM_MODEL:raw(agent.model??'',h)};
+  const result={...env,PASEO_TEAM_ROLE:String(role),PASEO_TEAM_HARNESS:h,PASEO_TEAM_API_URL:String(url),PASEO_TEAM_API_KEY:String(key),PASEO_TEAM_MODEL:raw(agent.model??'',h),PASEO_TEAM_CONFIGURED_MODEL:raw(employee.launch?.model??'',h)};
   if(h==='claude')Object.assign(result,{ANTHROPIC_BASE_URL:String(url).replace(/\/v1\/?$/,''),ANTHROPIC_AUTH_TOKEN:String(key),ANTHROPIC_API_KEY:''});
   return result;
  }

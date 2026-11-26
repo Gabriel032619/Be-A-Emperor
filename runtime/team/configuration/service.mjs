@@ -1,24 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {readSettings,updateSettings} from '../treasury/settings.mjs';
 import {keyStatus,sharedConnection,resetPrimary} from './failover.mjs';
 import {launchConnection} from './key-router.mjs';
 import {CONTEXT_DEFAULTS,validateContext,contextFor} from './context.mjs';
 import {ROOT,read,hash,atomic,family,rawModel,modelId,allowed,validateUrl,validateKey,connectionFor,initialize,HARNESSES,kimiConfiguration} from './core.mjs';
+function alertSettings(root){const home=path.join(root,'treasury');return fs.existsSync(path.join(home,'settings.json'))||fs.existsSync(path.join(home,'config.json'))?readSettings(home):{thresholdCny:50,enabled:true,channels:{},revision:0,intervalMs:120000};}
 export class TeamConfigService {
  constructor({root=ROOT,getApi,kimiFile='__KIMI_CONFIG__'}={}){this.root=root;this.getApi=getApi;this.kimiFile=kimiFile;this.busy=false;}
  async state(){const lock=path.join(this.root,'configuration','saving.lock');if(fs.existsSync(lock)){try{process.kill(read(lock).pid,0);}catch(e){if(e.code==='ESRCH')fs.unlinkSync(lock);}}const api=this.getApi();if(!api)throw Error('Paseo 尚未连接，请稍后重试');const {config:paseo}=await api.config.get();const config=initialize(this.root,paseo),secrets=read(path.join(this.root,'config.secrets.json')),shared=read(config.sharedConfigFile);return {api,paseo,config,secrets,shared};}
- async read(){const {paseo,config,secrets,shared}=await this.state();return {revision:hash({config,profiles:paseo.agentProfiles,shared:hash(shared)}),configPath:path.join(this.root,'config.json'),updatedAt:config.updatedAt,contextDefaults:validateContext(config.contextDefaults??CONTEXT_DEFAULTS),shared:{baseUrl:shared.apiBaseUrl,keyConfigured:!!shared.apiKey,...keyStatus(this.root,sharedConnection(shared))},employees:Object.entries(config.employees).map(([role,e])=>{const p=paseo.agentProfiles.find(p=>p.id===e.profileId);if(!p)return {role,name:role,unavailable:true,contextPolicy:contextFor(config,role)};const harness=family(p.provider);return {role,contextPolicy:contextFor(config,role),profileId:p.id,name:role==='brick'?'砖':p.name.replace(/^团队 · /,''),provider:p.provider,harness,harnessLabel:HARNESSES[harness],model:rawModel(p.model??'',harness),nativeModel:p.model,connectionNotice:harness==='kimi'&&e.connection.mode==='custom'&&!p.model?.startsWith('paseo-team-'+role+'-')?'当前 Paseo 模型选择了其他 Kimi 连接。保存此员工可重新应用专用 URL/Key。':null,modeId:p.modeId??'',thinkingOptionId:p.thinkingOptionId??'',providers:allowed(role,p.provider).map(id=>({id,label:HARNESSES[family(id)]})),connection:{...(e.connection.mode==='account'?{}:keyStatus(this.root,connectionFor(config,secrets,shared,role))),mode:e.connection.mode,baseUrl:e.connection.baseUrl??shared.apiBaseUrl,keyConfigured:e.connection.mode==='custom'&&e.connection.secretRef?!!secrets.keys[e.connection.secretRef]:!!shared.apiKey,keySource:e.connection.secretRef?'custom':e.connection.mode==='account'?'account':'shared'},effect:harness==='kimi'?'新会话使用新连接；旧会话需选择新连接模型条目。':'新会话使用新配置；现有会话模型不自动改变，URL/Key 需重新加载员工。'};})};}
+ async read(){const {paseo,config,secrets,shared}=await this.state();const alerts=alertSettings(this.root);return {revision:hash({config,profiles:paseo.agentProfiles,shared:hash(shared),alerts}),alertSettings:alerts,configPath:path.join(this.root,'config.json'),updatedAt:config.updatedAt,contextDefaults:validateContext(config.contextDefaults??CONTEXT_DEFAULTS),shared:{baseUrl:shared.apiBaseUrl,keyConfigured:!!shared.apiKey,...keyStatus(this.root,sharedConnection(shared))},employees:Object.entries(config.employees).map(([role,e])=>{const p=paseo.agentProfiles.find(p=>p.id===e.profileId);if(!p)return {role,name:role,unavailable:true,contextPolicy:contextFor(config,role)};const harness=family(p.provider);return {role,contextPolicy:contextFor(config,role),profileId:p.id,name:role==='brick'?'砖':p.name.replace(/^团队 · /,''),provider:p.provider,harness,harnessLabel:HARNESSES[harness],model:rawModel(p.model??'',harness),nativeModel:p.model,connectionNotice:harness==='kimi'&&e.connection.mode==='custom'&&!p.model?.startsWith('paseo-team-'+role+'-')?'当前 Paseo 模型选择了其他 Kimi 连接。保存此员工可重新应用专用 URL/Key。':null,modeId:p.modeId??'',thinkingOptionId:p.thinkingOptionId??'',providers:allowed(role,p.provider).map(id=>({id,label:HARNESSES[family(id)]})),connection:{...(e.connection.mode==='account'?{}:keyStatus(this.root,connectionFor(config,secrets,shared,role))),mode:e.connection.mode,baseUrl:e.connection.baseUrl??shared.apiBaseUrl,keyConfigured:e.connection.mode==='custom'&&e.connection.secretRef?!!secrets.keys[e.connection.secretRef]:!!shared.apiKey,keySource:e.connection.secretRef?'custom':e.connection.mode==='account'?'account':'shared'},effect:harness==='kimi'?'新会话使用新连接；旧会话需选择新连接模型条目。':'新会话使用新配置；现有会话模型不自动改变，URL/Key 需重新加载员工。'};})};}
  async save(input){
   if(this.busy)throw Error('正在保存配置，请稍后再试');this.busy=true;
   const lock=path.join(this.root,'configuration','saving.lock');
   let locked=false;
   try{
    const before=await this.read();if(input.revision!==before.revision)throw Error('配置已被其他窗口或 Paseo 修改，请重新读取后保存');
-   if(!input||!['employee','shared','context','contextDefaults','resetPrimary'].includes(input.kind))throw Error('无效配置请求');
+   if(!input||!['employee','shared','context','contextDefaults','resetPrimary','channelAlert'].includes(input.kind))throw Error('无效配置请求');
    const state=await this.state(),{api,paseo}=state;let {config,secrets,shared}=state;
    config=structuredClone(config);secrets=structuredClone(secrets);shared=structuredClone(shared);const profiles=structuredClone(paseo.agentProfiles),providers={};
    const changedRoles=[];
+   if(input.kind==='channelAlert'){
+    const origins=new Set([new URL(shared.apiBaseUrl).origin,...Object.values(config.employees).filter(e=>e.connection.mode==='custom').map(e=>new URL(e.connection.baseUrl||shared.apiBaseUrl).origin)]);
+    if(!origins.has(input.channelOrigin))throw Error('渠道必须来自当前团队连接');
+    updateSettings(path.join(this.root,'treasury'),{channelOrigin:input.channelOrigin,thresholdCny:input.thresholdCny,enabled:input.enabled,expectedRevision:before.alertSettings.revision},{actor:'local-dashboard'});
+    return {ok:true,message:'该渠道提醒线已保存，其余渠道保持原值；两分钟内按新设置监测。',config:await this.read()};
+   }
    if(input.kind==='resetPrimary'){
     if(input.role!=='shared'&&(!Object.hasOwn(config.employees,input.role)||config.employees[input.role].connection.mode!=='custom'))throw Error('请选择共享网关或员工专用连接');
     const connection=input.role==='shared'?sharedConnection(shared):connectionFor(config,secrets,shared,input.role);

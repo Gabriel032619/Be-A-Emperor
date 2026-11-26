@@ -40,6 +40,13 @@ export function startTeamConfig(){
   if(status.activeKey==='backup'){const reset=el('button','config-button secondary','充值后切回主 Key');reset.type='button';reset.onclick=()=>void save({kind:'resetPrimary',role:scope},reset);wrap.append(reset);}
   return {node:wrap,value:()=>({enabled:enabled.value==='on',action:action.value==='remove'?'remove':key.value.trim()?'replace':'keep',apiKey:key.value||undefined})};
  }
+ function channelAlerts(){
+  const settings=data.alertSettings,section=el('details','config-shared');section.open=true;section.append(el('summary','','各渠道低余额提醒'),el('p','config-caption','每个渠道独立设置人民币提醒线，余额严格低于阈值才提醒。查询间隔仍为两分钟；订阅百分比或未知币种不会套用人民币规则。'));
+  const origins=[...new Set([data.shared.baseUrl,...data.employees.filter(e=>e.connection?.mode==='custom').map(e=>e.connection.baseUrl)].map(url=>new URL(url).origin))];
+  for(const origin of origins){const policy=settings.channels?.[origin]??{thresholdCny:settings.thresholdCny,enabled:true},form=el('form','config-form'),amount=input(origin+' 提醒线','number'),enabled=el('select');amount.value=policy.thresholdCny;amount.min='0.01';amount.max='1000000';amount.step='0.01';amount.required=true;enabled.setAttribute('aria-label',origin+' 余额提醒开关');enabled.append(option('on','启用该渠道提醒'),option('off','关闭该渠道提醒'));enabled.value=policy.enabled?'on':'off';const submit=el('button','config-button secondary','保存该渠道提醒线');submit.type='submit';form.append(el('h3','',new URL(origin).hostname),field('低于多少元提醒（CNY）',amount),field('提醒开关',enabled),submit);form.onsubmit=e=>{e.preventDefault();void save({kind:'channelAlert',channelOrigin:origin,thresholdCny:Number(amount.value),enabled:enabled.value==='on'},submit);};section.append(form);}
+  if(!settings.enabled)section.append(el('p','config-caption','余额提醒总开关当前关闭；以上单渠道设置仍会保存。'));
+  return section;
+ }
  function render(){
   const picker=el('select');picker.setAttribute('aria-label','选择配置员工');for(const e of data.employees)picker.append(option(e.role,e.name+' · '+(e.harnessLabel??'不可用')));picker.value=role;picker.onchange=()=>{role=picker.value;render();};
   const current=data.employees.find(e=>e.role===role);const employee=el('form','config-form');employee.append(field('员工',picker));
@@ -65,7 +72,7 @@ export function startTeamConfig(){
   const help=el('details','config-shared');help.append(el('summary','','现有会话如何应用配置'),el('p','','模型和 harness：保存后用于新建员工，已有会话不自动切换。Claude、ZCode 和 DeepSeek 的 URL/Key：在员工空闲后重新加载该员工。Kimi：为保留旧会话的连接，保存会生成新的连接模型条目；请选择该条目或新建会话。已接入备用 Key 转发的会话，在下一次 API 请求自动切换；首次启用备用 Key 的已有会话仍需在工单边界重新加载，Kimi 需选择新的连接条目。员工专用连接的备用 Key 单独设置，不继承共享备用 Key。Codex 始终使用现有 GPT 账号。'));
   const list=el('section','config-roster');list.append(el('h3','','员工配置一览'));for(const e of data.employees){const b=el('button','config-roster-row'+(e.role===role?' selected':''));b.append(el('strong','',e.name),el('span','',e.harnessLabel),el('small','',e.model),el('small','',e.contextPolicy?(e.contextPolicy.mode==='inherit'?'继承默认':'单独配置')+' · 目标 '+e.contextPolicy.effective.targetTokens.toLocaleString()+' / 压缩 '+e.contextPolicy.effective.compactTokens.toLocaleString()+' / 接单上限 '+e.contextPolicy.effective.maxTokens.toLocaleString():''));b.onclick=()=>{role=e.role;render();root.scrollTop=0;};list.append(b);}
   const contextDefaults=el('details','config-shared');contextDefaults.append(el('summary','','团队默认上下文额度'),contextForm(null));
-  body.replaceChildren(employee,contextForm(current),contextDefaults,shared,help,list);
+  body.replaceChildren(employee,contextForm(current),contextDefaults,shared,channelAlerts(),help,list);
  }
  refresh.onclick=()=>void load();document.addEventListener('click',e=>{if(e.target.closest('[data-view]')?.dataset.view==='config'&&!data)void load();});
 }

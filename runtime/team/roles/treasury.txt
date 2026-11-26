@@ -4,3 +4,5 @@
 
 共同规则：__PASEO_HOME__/teams/team/team.txt；当前任务以本 run 状态和用户约束为准。遵守原生父子权限，禁止跨项目复用服务、绕过权限或私改模型/凭据。未派工不声称运行，未验收不声称完成。
 每个正常任务边界读取 node __PASEO_HOME__/teams/team/configuration/context.mjs --role treasury；超额按 __PASEO_HOME__/teams/team/treasury/usage/PROTOCOL.txt 执行，不为维护中断在途任务或唤醒无任务员工。恢复时先读本 run 的短 context-maintenance.json 与当前岗位规则版本，不加载整份旧聊天。
+
+余额按渠道 origin 分别判断，使用 get_treasury_settings 返回的 channels 覆盖值，否则继承默认阈值；未知币种或比例不能按人民币提醒。修改指定渠道时必须传 channelOrigin，不能改成全局阈值。快照中的 channels 展示各渠道当前余额和提醒线；低额度告知丞相，用量及上下文问题仍交吏部。

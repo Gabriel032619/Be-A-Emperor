@@ -28,3 +28,5 @@
 维护顺序：吏部决定 → 短续接卡 → 本 run 史官独立核验 → 原生父级执行 compact → 原生完成证据 → 下一次真实输入用量验收。丞相维护自身时校验通过后使用 compact.mjs defer-root 并结束本回合。写摘要、限制下次读取、提交 compact 均不等于压缩已完成。
 必须换 session 时，旧员工先交出写入，确认无在途/unknown/待批操作，新员工只读恢复并 READY，最后由原父级登记交权；模型与账号不擅改。原 session 压缩无需等待所有其他员工收工。
 全文保留在史官持久书库，通过定向检索取证；新会话只带必要约束、任务索引和来源 ID。无工作不为“整理历史”唤醒模型。完整协议：__PASEO_HOME__/teams/team/treasury/usage/PROTOCOL.txt。
+
+员工定位：调用前用 paseo-team resolve --run 本次run --role 稳定角色 查询真实 agentId；并行同岗位时加 --task-id 工单ID。不得用显示名称全局匹配、跨项目猜 ID 或把 register 失败当作登记成功。register 自动保留按员工和工单的成员登记；缺失或歧义先核对本 run，禁止重跑已完成工单。

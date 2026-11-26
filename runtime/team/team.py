@@ -212,6 +212,11 @@ def rotate(a):
       write(r/'state.json',state)
     print(json.dumps({'rotated':a.role,'agentId':a.agent_id,'retainedOldAgentId':previous['agentId'],'executionStarted':False},ensure_ascii=False))
 
+def inspect_identity(agent_id):
+    # Paseo 0.11.x CLI inspect omits WorkspaceId and Labels; use the native snapshot.
+    p=subprocess.run(['__NODE_BIN__',str(ROOT/'services/inspect.mjs'),agent_id],capture_output=True,text=True,timeout=30)
+    if p.returncode:raise ValueError('Cannot inspect exact agent identity; no binding was changed')
+    return json.loads(p.stdout)
 def register(a):
     if a.role=='brick':raise ValueError('Use takeover with the replacement task card for brick')
     r=runpath(a.run)
@@ -224,15 +229,51 @@ def register(a):
         check_actor(state,['lead'] if a.role=='coordinator' else ['coordinator'])
       expected=state['agents'].get('lead' if a.role=='coordinator' else 'coordinator',{}).get('agentId')
       if not expected:raise ValueError('Parent must already be registered')
-      info=cli(['inspect',a.agent_id,'--json'])
+      info=inspect_identity(a.agent_id)
       if info.get('ParentAgentId')!=expected:raise ValueError('Native parent mismatch; no private state will be rewritten')
       if info.get('Cwd')!=state['project'] or info.get('WorkspaceId')!=state['workspace']:raise ValueError('Agent project/workspace mismatch')
       if info.get('Labels',{}).get('team.run')!=a.run or info.get('Labels',{}).get('team.role')!=a.role:raise ValueError('Agent run/role label mismatch')
+      if info.get('ArchivedAt'):raise ValueError('Cannot register archived agent')
       previous=state['agents'].get(a.role)
-      if previous and previous['agentId']!=a.agent_id:raise ValueError('Role already bound; explicit takeover is required, never overwrite parentage silently')
-      state['agents'][a.role]={'agentId':a.agent_id,'binding':binding(a.role),'actual':info,'parentAgentId':expected}
+      task=info.get('Labels',{}).get('team.task')
+      oldtask=(previous or {}).get('taskId') or (previous or {}).get('actual',{}).get('Labels',{}).get('team.task')
+      parallel=bool(previous and previous['agentId']!=a.agent_id and task and oldtask and task!=oldtask and a.role!='coordinator')
+      if previous and previous['agentId']!=a.agent_id and not parallel:raise ValueError('Role already bound; explicit takeover is required, never overwrite parentage silently')
+      entry={'agentId':a.agent_id,'role':a.role,'taskId':task,'binding':binding(a.role),'actual':info,'parentAgentId':expected}
+      members=state.setdefault('members',{})
+      if previous:members.setdefault(previous['agentId'],{**previous,'role':a.role,'taskId':oldtask})
+      members[a.agent_id]=entry
+      if not parallel or state.get('tasks',{}).get(oldtask,{}).get('status') in ('verified_done','failed'):
+        state['agents'][a.role]=entry
       state['events'].append({'at':now(),'event':'registered','role':a.role,'agentId':a.agent_id,'parent':expected});write(r/'state.json',state)
     print(json.dumps({'registered':a.role,'agentId':a.agent_id,'verifiedParent':expected}))
+def resolve(a):
+    state=read(runpath(a.run)/'state.json')
+    entries=list(state.get('members',{}).values())
+    entries += [{**e,'role':role} for role,e in state.get('agents',{}).items()]
+    for role,kind in [('historian','history'),('sentinel','sentinel'),('treasury','treasury')]:
+      p=ROOT/kind/'bindings.json'
+      if p.exists():entries += [{'agentId':b['agentId'],'role':role,'parentAgentId':b['leadId']} for b in read(p).get('bindings',[]) if b['runId']==a.run and b['workspaceId']==state['workspace'] and b['cwd']==state['project']]
+    p=ROOT/'review/rosters'/(a.run+'.json')
+    if p.exists():
+      roster=read(p)
+      if roster.get('runId')!=a.run or roster.get('workspaceId')!=state['workspace']:raise ValueError('Review roster scope mismatch')
+      entries += [{**e,'role':role,'parentAgentId':roster['leadId']} for role,e in roster.get('agents',{}).items()]
+    actor=os.environ.get('PASEO_AGENT_ID')
+    if actor and actor not in {e['agentId'] for e in entries}:raise ValueError('Caller belongs to another team')
+    candidates={e['agentId']:e for e in entries if e.get('role')==a.role and (not a.task_id or e.get('taskId')==a.task_id or e.get('actual',{}).get('Labels',{}).get('team.task')==a.task_id)}
+    if not a.task_id and a.role in ('lead','coordinator','brick') and state.get('agents',{}).get(a.role):
+      e={**state['agents'][a.role],'role':a.role};candidates={e['agentId']:e}
+    if not a.task_id and len(candidates)>1:
+      active={k:e for k,e in candidates.items() if state.get('tasks',{}).get(e.get('taskId'),{}).get('status') in ('pending','running','blocked','needs_decision','unknown')}
+      if len(active)==1:candidates=active
+    if len(candidates)!=1:raise ValueError('Missing or ambiguous employee; specify --task-id for parallel workers. Never resolve by global display name.')
+    e=next(iter(candidates.values()));info=inspect_identity(e['agentId'])
+    if info.get('ArchivedAt') or info.get('Cwd')!=state['project'] or info.get('WorkspaceId')!=state['workspace']:raise ValueError('Employee is stale, archived or belongs to another workspace')
+    expected_role='brick' if e.get('substitute')=='brick' else a.role
+    if a.role!='lead' and (info.get('Labels',{}).get('team.run')!=a.run or info.get('Labels',{}).get('team.role')!=expected_role or info.get('ParentAgentId')!=e.get('parentAgentId')):raise ValueError('Employee identity no longer matches the run')
+    print(json.dumps({'runId':a.run,'role':a.role,'agentId':e['agentId'],'taskId':e.get('taskId'),'status':info['Status'],'workspaceId':info['WorkspaceId']},ensure_ascii=False))
+
 def record(a):
     r=runpath(a.run);result=read(a.result_file);tid=valid_id(a.task_id)
     if result.get('status') not in STATES:raise ValueError('Invalid task status')
@@ -315,6 +356,7 @@ def main():
     s=sub.add_parser('start');s.add_argument('--project',required=True);s.add_argument('--task-file',required=True);s.add_argument('--run');s.add_argument('--ideas',choices=['auto','on','off'],default='auto');s.add_argument('--visual',choices=['auto','on','off'],default='auto');s.set_defaults(fn=start)
     s=sub.add_parser('prepare');s.add_argument('--run',required=True);s.add_argument('--role',choices=ROLES,required=True);s.add_argument('--task-file',required=True);s.set_defaults(fn=prepare)
     s=sub.add_parser('register');s.add_argument('--run',required=True);s.add_argument('--role',choices=ROLES[1:],required=True);s.add_argument('--agent-id',required=True);s.set_defaults(fn=register)
+    s=sub.add_parser('resolve');s.add_argument('--run',required=True);s.add_argument('--role',required=True);s.add_argument('--task-id');s.set_defaults(fn=resolve)
     s=sub.add_parser('rotate');s.add_argument('--run',required=True);s.add_argument('--role',required=True);s.add_argument('--agent-id',required=True);s.add_argument('--handoff-file',required=True);s.set_defaults(fn=rotate)
     s=sub.add_parser('takeover');s.add_argument('--run',required=True);s.add_argument('--agent-id',required=True);s.add_argument('--task-file',required=True);s.set_defaults(fn=takeover)
     for name,fn in [('record',record),('decision',decision)]:
