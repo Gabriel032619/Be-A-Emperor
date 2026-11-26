@@ -33,6 +33,10 @@ with (run/'.lock').open('a') as lock:
         new=[merged if x['runId']==rid else x for x in data['bindings']]
         if not old:new.append(merged)
         if new!=data['bindings']:data['bindings']=new;write(file,data)
+    if payload['action']=='register' and role=='resources':
+        sys.path.insert(0,str(root/'resources'))
+        from notes import ensure_notes
+        ensure_notes(root,rid)
     if payload['action']=='register':
         a=payload['agent'];labels=a.get('labels',{})
         if (a['id'],a['cwd'],a['workspaceId'],labels.get('team.run'),labels.get('team.role'),labels.get('paseo.parent-agent-id'))!=(b['agentId'],b['cwd'],b['workspaceId'],rid,role,b['leadId']) or a.get('archivedAt'):raise ValueError('live service identity mismatch')

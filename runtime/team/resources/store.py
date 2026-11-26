@@ -2,12 +2,14 @@
 """Private experiment registry. Never return private fields in catalog actions."""
 import datetime, fcntl, json, os, re, sys, tempfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from notes import read_notes,resolve_notes
 
-FIELDS = {'api': {'url', 'key', 'model'}, 'ssh': {'host', 'port', 'user', 'identityFile'},
+FIELDS = {'api': {'url', 'key', 'model'}, 'ssh': {'host', 'port', 'user', 'identityFile', 'password'},
           'github': {'url', 'token'}, 'data': {'path', 'url', 'token'}}
-REQUIRED = {'api': {'url', 'key'}, 'ssh': {'host', 'user', 'identityFile'}, 'github': {'url'}, 'data': set()}
+REQUIRED = {'api': {'url', 'key'}, 'ssh': {'host', 'user'}, 'github': {'url'}, 'data': set()}
 ENV = {'api': {'url': 'EXPERIMENT_API_URL', 'key': 'EXPERIMENT_API_KEY', 'model': 'EXPERIMENT_MODEL'},
-       'ssh': {'host': 'EXPERIMENT_SSH_HOST', 'port': 'EXPERIMENT_SSH_PORT', 'user': 'EXPERIMENT_SSH_USER', 'identityFile': 'EXPERIMENT_SSH_IDENTITY_FILE'},
+       'ssh': {'host': 'EXPERIMENT_SSH_HOST', 'port': 'EXPERIMENT_SSH_PORT', 'user': 'EXPERIMENT_SSH_USER', 'identityFile': 'EXPERIMENT_SSH_IDENTITY_FILE', 'password': 'EXPERIMENT_SSH_PASSWORD'},
        'github': {'url': 'EXPERIMENT_GITHUB_URL', 'token': 'GH_TOKEN'},
        'data': {'path': 'EXPERIMENT_DATA_PATH', 'url': 'EXPERIMENT_DATA_URL', 'token': 'EXPERIMENT_DATA_TOKEN'}}
 def ident(s):
@@ -37,11 +39,18 @@ def operate(root, run, action, args, actor=None):
         fcntl.flock(handle,fcntl.LOCK_EX)
         data=json.loads(vault.read_text()) if vault.exists() else {'schemaVersion':1,'runs':{}}
         rows=data['runs'].get(run,{})
+        if action=='read_notes':
+            if actor and actor!=board.get('agents',{}).get('resources',{}).get('agentId'):raise ValueError('only this run steward may interpret notes')
+            return read_notes(root,run)[0]
+        notes_import=action=='register_notes'
+        if notes_import:
+            if actor and actor!=board.get('agents',{}).get('resources',{}).get('agentId'):raise ValueError('only this run steward may register notes')
+            args=resolve_notes(root,run,args);action='put'
         if action=='list':
             kind=args.get('kind');return {'runId':run,'resources':[metadata(r) for r in rows.values() if not kind or r['kind']==kind][:20],'total':len(rows)}
         rid=ident(args.get('id'));r=rows.get(rid);changed=False
         if action=='put':
-            if actor:raise ValueError('credential writes require local operator import; never send credentials through a model')
+            if actor and not notes_import:raise ValueError('credential writes require local operator import; never send credentials through a model')
             kind=args['kind'];private=args.get('private',{})
             if kind not in FIELDS or not isinstance(private,dict) or set(private)-FIELDS[kind]:raise ValueError('invalid resource fields')
             for k,v in private.items():

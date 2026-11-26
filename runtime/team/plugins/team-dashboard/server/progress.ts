@@ -30,7 +30,7 @@ export function projectProgress(data:any,b:Binding):Progress{
   if(n.role==='sentinel'&&run.watchdog){const labels:Record<string,string>={working:'团队在执行',observing:'正在监测空闲时长',paused:'项目暂停，停滞提醒暂停',completed:'任务已结束',cooldown:'已提醒，等待处理',waiting_user:'等待用户处理',disabled:'未启用'};summary=(run.watchdog.fresh?'后台监督在线':'后台状态待核实')+' · '+(labels[run.watchdog.mode]??'监测中');}
   if(n.assignmentStatus==='substitute')summary='接替'+n.roleLabel+' · '+summary;
   if(n.assignmentStatus==='replaced')summary='当前负责人：'+(run.nodes.find((a:any)=>a.id===n.replacedById)?.label??'待核实')+' · 原因：'+n.replacementReason;
-  return {id:n.id,role:n.role,label:n.label,group:n.group==='coordination'?'decision':n.group,status:n.status,summary:text(summary),activityAt:n.lastActivityAt??null,currentTask:current?text(current.id,90):null,verified:n.progress?.verified??0,total:n.progress?.total??0};
+  return {...(n.role==='resources'?{resourceFile:'__PASEO_HOME__/teams/team/resources/private/'+b.runId+'.resources.txt'}:{}),id:n.id,role:n.role,label:n.label,group:n.group==='coordination'?'decision':n.group,status:n.status,summary:text(summary),activityAt:n.lastActivityAt??null,currentTask:current?text(current.id,90):null,verified:n.progress?.verified??0,total:n.progress?.total??0};
  })};
 }
 export async function readProgress({workspaceId}:{workspaceId:string}){const b=bindingFor(workspaceId);if(!b)throw Error('当前工作区未绑定团队进度');return projectProgress(await snapshot(),b);}

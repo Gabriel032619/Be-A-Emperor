@@ -4,7 +4,7 @@ import {ensureServices,eligibleRuns} from './enroll.mjs';
 function fixture(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'team-scope-')),root=path.join(dir,'teams/team');
  const write=(p,d)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(d));};
- fs.mkdirSync(path.join(root,'services'),{recursive:true});fs.copyFileSync(new URL('./store.py',import.meta.url),path.join(root,'services/store.py'));
+ fs.mkdirSync(path.join(root,'services'),{recursive:true});fs.copyFileSync(new URL('./store.py',import.meta.url),path.join(root,'services/store.py'));fs.mkdirSync(path.join(root,'resources'),{recursive:true});fs.copyFileSync(new URL('../resources/notes.py',import.meta.url),path.join(root,'resources/notes.py'));
  const boards={},rows=[],agents=new Map(),creates=[];
  for(const id of ['a','b']){
   const s={run_id:id,createdAt:'2026-11-26T10:00:00Z',workspace:'ws-'+id,project:'/same-project',agents:{lead:{agentId:'lead-'+id}},tasks:{keep:{status:'running'}},events:[]};boards[id]=s;write(path.join(root,'runs',id,'state.json'),s);
